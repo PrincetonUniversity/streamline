@@ -1,0 +1,57 @@
+include settings.mk
+
+# General compiler specifications
+
+CXX := mpicxx
+CPPFLAGS :=
+CXXFLAGS := -O3 -std=c++20 -Wconversion -Werror
+LDFLAGS :=
+LDLIBS := -lhdf5
+
+# Preliminary definitions
+
+EXE_DIR := bin/
+EXECUTABLE := $(EXE_DIR)streamline
+SRC_FILES := $(wildcard src/*.cpp)
+HPP_FILES := $(wildcard src/*.hpp)
+OBJ_DIR := obj/
+OBJ_FILES := $(addprefix $(OBJ_DIR),$(notdir $(SRC_FILES:.cpp=.o)))
+SRC_PREFIX := src/
+SRC_DIRS := $(dir $(SRC_FILES))
+VPATH := $(SRC_DIRS)
+DEFS := -DSIM_NX1=$(SIM_NX1) -DSIM_NX2=$(SIM_NX2) -DBLOCK_NX1=$(BLOCK_NX1) \
+        -DBLOCK_NX2=$(BLOCK_NX2)
+
+# Generally useful targets
+
+.PHONY : all dirs clean
+
+all : dirs $(EXECUTABLE)
+
+objs : dirs $(OBJ_FILES)
+
+dirs : $(EXE_DIR) $(OBJ_DIR)
+
+# For debugging variables in Makefile, e.g. by "make print-GCOV_FILES"
+
+print-%  : ; @echo $* = $($*)
+
+$(EXE_DIR):
+	mkdir -p $(EXE_DIR)
+
+$(OBJ_DIR):
+	mkdir -p $(OBJ_DIR)
+
+# Link objects into executable
+
+$(EXECUTABLE) : $(OBJ_FILES)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -o $@ $(OBJ_FILES) $(LDFLAGS) $(LDLIBS)
+
+# Create objects from source files
+
+$(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
+
+clean :
+	rm -rf $(OBJ_DIR)*
+	rm -rf $(EXECUTABLE)
