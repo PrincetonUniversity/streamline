@@ -102,6 +102,7 @@ void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_ind
   WriteScalarAttribute(file, "time", mesh.time());
   WriteScalarAttribute(file, "nranks", mesh.parallel().size());
   WriteStringAttribute(file, "problem", problem::Name());
+  WriteStringAttribute(file, "flux", hydro::FluxName());
 
   const hid_t blocks_group = H5Gcreate2(file, "/blocks", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
   const hid_t dataset_xfer = H5Pcreate(H5P_DATASET_XFER);

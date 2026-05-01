@@ -111,6 +111,40 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
   return flux;
 }
 
+HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_primitive,
+                   const int dir) {
+  const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
+  const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
+  const HydroState flux_left = FluxFromPrimitive(left_primitive, left_conserved, dir);
+  const HydroState flux_right = FluxFromPrimitive(right_primitive, right_conserved, dir);
+
+  const int ivn = hydro_index::VelocityIndex(dir);
+  const Real c_l = std::sqrt(eos::gamma * left_primitive[ArrayIndex(hydro_index::ien)] /
+                             left_primitive[ArrayIndex(hydro_index::idn)]);
+  const Real c_r = std::sqrt(eos::gamma * right_primitive[ArrayIndex(hydro_index::ien)] /
+                             right_primitive[ArrayIndex(hydro_index::idn)]);
+  const Real alpha =
+      std::max(std::abs(left_primitive[ArrayIndex(ivn)]) + c_l,
+               std::abs(right_primitive[ArrayIndex(ivn)]) + c_r);
+
+  HydroState flux{};
+  for (int n = 0; n < sim::nvar; ++n) {
+    flux[ArrayIndex(n)] = static_cast<Real>(0.5) *
+                          (flux_left[ArrayIndex(n)] + flux_right[ArrayIndex(n)] -
+                           alpha *
+                               (right_conserved[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]));
+  }
+  return flux;
+}
+
+HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const int dir) {
+  if constexpr (flux::solver == flux::hllc) {
+    return HllcFlux(left, right, dir);
+  } else {
+    return LlfFlux(left, right, dir);
+  }
+}
+
 template <typename FluxWriter>
 void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWriter write_flux) {
   StateArray primitive_buffer(
@@ -147,7 +181,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k, j, i_face, &left, &right);
-          write_flux(k, j, i_face, HllcFlux(left, right, dir));
+          write_flux(k, j, i_face, InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -161,7 +195,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k, j_face, i, &left, &right);
-          write_flux(k, j_face, i, HllcFlux(left, right, dir));
+          write_flux(k, j_face, i, InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -175,7 +209,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k_face, j, i, &left, &right);
-          write_flux(k_face, j, i, HllcFlux(left, right, dir));
+          write_flux(k_face, j, i, InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -226,6 +260,14 @@ HydroState ConservedToPrimitive(const HydroState& conserved) {
 
 Real PressureFromConserved(const HydroState& conserved) {
   return ConservedToPrimitive(conserved)[ArrayIndex(hydro_index::ien)];
+}
+
+const char* FluxName() {
+  if constexpr (flux::solver == flux::hllc) {
+    return "hllc";
+  } else {
+    return "llf";
+  }
 }
 
 void ReconstructFaces(const ConstStateView& primitive, const int dir, const int k, const int j,

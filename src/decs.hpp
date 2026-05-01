@@ -57,6 +57,16 @@ constexpr int default_nx2 = (ndim >= 2) ? SIM_NX2 : 1;
 constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
 }  // namespace sim
 
+namespace flux {
+#ifndef STREAM_FLUX
+#define STREAM_FLUX 0
+#endif
+constexpr int hllc = 0;
+constexpr int llf = 1;
+constexpr int solver = STREAM_FLUX;
+static_assert(solver == hllc || solver == llf, "STREAM_FLUX must be 0 (hllc) or 1 (llf)");
+}  // namespace flux
+
 namespace block {
 #ifndef BLOCK_NX1
 #define BLOCK_NX1 64
