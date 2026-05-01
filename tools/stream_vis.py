@@ -93,6 +93,9 @@ def _require_matplotlib() -> Any:
 
 def _output_files(prefix: str | Path, output_index: int) -> list[Path]:
     prefix_path = Path(prefix)
+    shared_path = prefix_path.parent / f"{prefix_path.name}_out{output_index:04d}.h5"
+    if shared_path.exists():
+        return [shared_path]
     pattern = f"{prefix_path.name}_rank*_out{output_index:04d}.h5"
     return sorted(prefix_path.parent.glob(pattern))
 
@@ -143,7 +146,8 @@ def stitch_output(
     files = _output_files(prefix, output_index)
     if not files:
         raise FileNotFoundError(
-            f"no files matched {Path(prefix).name}_rank*_out{output_index:04d}.h5"
+            f"no files matched {Path(prefix).name}_out{output_index:04d}.h5 "
+            f"or {Path(prefix).name}_rank*_out{output_index:04d}.h5"
         )
 
     blocks: list[tuple[tuple[int, int, int], tuple[float, float, float], tuple[float, float, float], np.ndarray]] = []

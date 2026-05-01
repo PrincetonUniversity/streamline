@@ -6,7 +6,9 @@ CXX := mpicxx
 CPPFLAGS :=
 CXXFLAGS := -O3 -std=c++20 -Wconversion -Werror
 LDFLAGS :=
-LDLIBS := -lhdf5
+HDF5_SHOW := $(shell h5c++ -show)
+HDF5_LDLIBS := $(wordlist 2,$(words $(HDF5_SHOW)),$(HDF5_SHOW))
+LDLIBS := $(HDF5_LDLIBS)
 
 # Preliminary definitions
 
