@@ -13,6 +13,7 @@ class ParallelContext {
   int rank() const { return rank_; }
   int size() const { return size_; }
   bool is_root() const { return rank_ == 0; }
+  MPI_Comm comm() const { return MPI_COMM_WORLD; }
 
   void Barrier() const;
   Real Min(Real value) const;
