@@ -16,6 +16,7 @@ namespace hydro {
 HydroState PrimitiveToConserved(const HydroState& primitive);
 HydroState ConservedToPrimitive(const HydroState& conserved);
 Real PressureFromConserved(const HydroState& conserved);
+const char* FluxName();
 
 void ReconstructFaces(const ConstStateView& primitive, int dir, int k, int j, int i_face,
                       HydroState* left, HydroState* right);

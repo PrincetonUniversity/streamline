@@ -1,5 +1,13 @@
 include settings.mk
 
+ifeq ($(FLUX_SOLVER),hllc)
+FLUX_SOLVER_DEF := 0
+else ifeq ($(FLUX_SOLVER),llf)
+FLUX_SOLVER_DEF := 1
+else
+$(error FLUX_SOLVER must be one of: hllc, llf)
+endif
+
 # General compiler specifications
 
 CXX := mpicxx
@@ -24,6 +32,7 @@ SRC_PREFIX := src/
 SRC_DIRS := $(dir $(SRC_FILES))
 VPATH := $(SRC_DIRS)
 DEFS := -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
+        -DSTREAM_FLUX=$(FLUX_SOLVER_DEF) \
         -DSIM_NX1=$(SIM_NX1) -DSIM_NX2=$(SIM_NX2) -DSIM_NX3=$(SIM_NX3) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
 

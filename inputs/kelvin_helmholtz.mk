@@ -1,6 +1,7 @@
 # Settings for streamline parameters
 
 PROBLEM_FILE = kelvin_helmholtz.cpp
+FLUX_SOLVER = hllc
 
 STREAM_DIM = 2
 STREAM_GPU = 0
