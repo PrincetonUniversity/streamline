@@ -2,6 +2,9 @@
 src/defs.hpp
 configure.log
 
+# User-specific configuration files
+settings.mk
+
 # Object and binary directories
 obj/
 bin/
@@ -27,9 +30,9 @@ bin/
 *.exe
 *.out
 *.app
-athena
+streamline
 
-# Athena output files
+# output files
 *.tab
 *.vtk
 *.athdf*

@@ -1,0 +1,242 @@
+#include "boundary.hpp"
+
+#include <mpi.h>
+
+#include <array>
+#include <vector>
+
+#include "mesh.hpp"
+
+namespace {
+
+constexpr int kFaceTags[6] = {10, 11, 12, 13, 14, 15};
+
+std::array<int, 3> NeighborLogical(const std::array<int, 3>& logical, const Face face) {
+  std::array<int, 3> neighbor = logical;
+  const int dim = FaceDimension(face);
+  neighbor[ArrayIndex(dim)] += FaceIsUpper(face) ? 1 : -1;
+  return neighbor;
+}
+
+BoundaryType BoundaryForFace(const SimulationConfig& config, const Face face) {
+  const int dim = FaceDimension(face);
+  return FaceIsUpper(face) ? config.boundaries.upper[ArrayIndex(dim)]
+                           : config.boundaries.lower[ArrayIndex(dim)];
+}
+
+int FacePlaneSize(const Face face) {
+  if (FaceDimension(face) == 0) {
+    return sim::nghost * block::total_nx2 * block::total_nx3;
+  }
+  if (FaceDimension(face) == 1) {
+    return sim::nghost * block::total_nx1 * block::total_nx3;
+  }
+  return sim::nghost * block::total_nx1 * block::total_nx2;
+}
+
+void PackFace(const MeshBlock& block, const Face face, std::vector<Real>* buffer) {
+  buffer->assign(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)), static_cast<Real>(0.0));
+  std::size_t cursor = 0;
+  const int i_inner_begin = sim::nghost;
+  const int i_inner_end = sim::nghost + ::block::nx1;
+  const int j_inner_begin = (sim::ndim >= 2) ? sim::nghost : 0;
+  const int j_inner_end = (sim::ndim >= 2) ? sim::nghost + ::block::nx2 : 1;
+  const int k_inner_begin = (sim::ndim >= 3) ? sim::nghost : 0;
+  const int k_inner_end = (sim::ndim >= 3) ? sim::nghost + ::block::nx3 : 1;
+
+  for (int n = 0; n < sim::nvar; ++n) {
+    if (FaceDimension(face) == 0) {
+      const int i0 = FaceIsUpper(face) ? (i_inner_end - sim::nghost) : i_inner_begin;
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int j = 0; j < ::block::total_nx2; ++j) {
+          for (int offset = 0; offset < sim::nghost; ++offset) {
+            const int i = i0 + offset;
+            (*buffer)[cursor++] = block.conserved(n, k, j, i);
+          }
+        }
+      }
+    } else if (FaceDimension(face) == 1) {
+      const int j0 = FaceIsUpper(face) ? (j_inner_end - sim::nghost) : j_inner_begin;
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int offset = 0; offset < sim::nghost; ++offset) {
+          const int j = j0 + offset;
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            (*buffer)[cursor++] = block.conserved(n, k, j, i);
+          }
+        }
+      }
+    } else {
+      const int k0 = FaceIsUpper(face) ? (k_inner_end - sim::nghost) : k_inner_begin;
+      for (int offset = 0; offset < sim::nghost; ++offset) {
+        const int k = k0 + offset;
+        for (int j = j_inner_begin; j < j_inner_end; ++j) {
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            (*buffer)[cursor++] = block.conserved(n, k, j, i);
+          }
+        }
+      }
+    }
+  }
+}
+
+void UnpackFace(MeshBlock* block, const Face face, const std::vector<Real>& buffer) {
+  std::size_t cursor = 0;
+  const int i_inner_begin = sim::nghost;
+  const int i_inner_end = sim::nghost + ::block::nx1;
+  const int j_inner_begin = (sim::ndim >= 2) ? sim::nghost : 0;
+  const int j_inner_end = (sim::ndim >= 2) ? sim::nghost + ::block::nx2 : 1;
+  const int k_inner_begin = (sim::ndim >= 3) ? sim::nghost : 0;
+  const int k_inner_end = (sim::ndim >= 3) ? sim::nghost + ::block::nx3 : 1;
+
+  for (int n = 0; n < sim::nvar; ++n) {
+    if (FaceDimension(face) == 0) {
+      const int i0 = FaceIsUpper(face) ? i_inner_end : 0;
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int j = 0; j < ::block::total_nx2; ++j) {
+          for (int offset = 0; offset < sim::nghost; ++offset) {
+            block->conserved(n, k, j, i0 + offset) = buffer[cursor++];
+          }
+        }
+      }
+    } else if (FaceDimension(face) == 1) {
+      const int j0 = FaceIsUpper(face) ? j_inner_end : 0;
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int offset = 0; offset < sim::nghost; ++offset) {
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            block->conserved(n, k, j0 + offset, i) = buffer[cursor++];
+          }
+        }
+      }
+    } else {
+      const int k0 = FaceIsUpper(face) ? k_inner_end : 0;
+      for (int offset = 0; offset < sim::nghost; ++offset) {
+        for (int j = j_inner_begin; j < j_inner_end; ++j) {
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            block->conserved(n, k0 + offset, j, i) = buffer[cursor++];
+          }
+        }
+      }
+    }
+  }
+}
+
+}  // namespace
+
+int FaceDimension(const Face face) {
+  const int value = static_cast<int>(face);
+  return value / 2;
+}
+
+bool FaceIsUpper(const Face face) { return static_cast<int>(face) % 2 == 1; }
+
+Face OppositeFace(const Face face) {
+  return FaceIsUpper(face) ? static_cast<Face>(static_cast<int>(face) - 1)
+                           : static_cast<Face>(static_cast<int>(face) + 1);
+}
+
+namespace boundary {
+
+void FillPhysicalBoundary(MeshBlock* block, const Face face, const BoundaryType type) {
+  const int dim = FaceDimension(face);
+  const bool upper = FaceIsUpper(face);
+  const int i_inner_begin = sim::nghost;
+  const int i_inner_end = sim::nghost + ::block::nx1;
+  const int j_inner_begin = (sim::ndim >= 2) ? sim::nghost : 0;
+  const int j_inner_end = (sim::ndim >= 2) ? sim::nghost + ::block::nx2 : 1;
+  const int k_inner_begin = (sim::ndim >= 3) ? sim::nghost : 0;
+  const int k_inner_end = (sim::ndim >= 3) ? sim::nghost + ::block::nx3 : 1;
+
+  for (int n = 0; n < sim::nvar; ++n) {
+    if (dim == 0) {
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int j = 0; j < ::block::total_nx2; ++j) {
+          for (int offset = 0; offset < sim::nghost; ++offset) {
+            const int dest = upper ? (i_inner_end + offset) : offset;
+            const int src = upper ? (i_inner_end - 1 - offset) : (i_inner_begin + offset);
+            block->conserved(n, k, j, dest) = block->conserved(n, k, j, src);
+            if (type == BoundaryType::reflecting && n == hydro_index::MomentumIndex(dim)) {
+              block->conserved(n, k, j, dest) = -block->conserved(n, k, j, src);
+            }
+          }
+        }
+      }
+    } else if (dim == 1) {
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int offset = 0; offset < sim::nghost; ++offset) {
+          const int dest = upper ? (j_inner_end + offset) : offset;
+          const int src = upper ? (j_inner_end - 1 - offset) : (j_inner_begin + offset);
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            block->conserved(n, k, dest, i) = block->conserved(n, k, src, i);
+            if (type == BoundaryType::reflecting && n == hydro_index::MomentumIndex(dim)) {
+              block->conserved(n, k, dest, i) = -block->conserved(n, k, src, i);
+            }
+          }
+        }
+      }
+    } else if constexpr (sim::ndim >= 3) {
+      for (int offset = 0; offset < sim::nghost; ++offset) {
+        const int dest = upper ? (k_inner_end + offset) : offset;
+        const int src = upper ? (k_inner_end - 1 - offset) : (k_inner_begin + offset);
+        for (int j = j_inner_begin; j < j_inner_end; ++j) {
+          for (int i = i_inner_begin; i < i_inner_end; ++i) {
+            block->conserved(n, dest, j, i) = block->conserved(n, src, j, i);
+            if (type == BoundaryType::reflecting && n == hydro_index::MomentumIndex(dim)) {
+              block->conserved(n, dest, j, i) = -block->conserved(n, src, j, i);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+void CopyLocalNeighbor(MeshBlock* destination, const Face face, const MeshBlock& source) {
+  std::vector<Real> buffer;
+  PackFace(source, OppositeFace(face), &buffer);
+  UnpackFace(destination, face, buffer);
+}
+
+void ExchangeGhostZones(Mesh* mesh) {
+  for (MeshBlock& block : mesh->local_blocks()) {
+    for (int face_value = 0; face_value < 2 * sim::ndim; ++face_value) {
+      const Face face = static_cast<Face>(face_value);
+      std::array<int, 3> neighbor = NeighborLogical(block.logical, face);
+      const int dim = FaceDimension(face);
+      const BoundaryType boundary_type = BoundaryForFace(mesh->config(), face);
+
+      const bool wrapped_lower = neighbor[ArrayIndex(dim)] < 0;
+      const bool wrapped_upper =
+          neighbor[ArrayIndex(dim)] >= mesh->block_counts()[ArrayIndex(dim)];
+      if (wrapped_lower || wrapped_upper) {
+        if (boundary_type == BoundaryType::periodic) {
+          neighbor[ArrayIndex(dim)] =
+              (neighbor[ArrayIndex(dim)] + mesh->block_counts()[ArrayIndex(dim)]) %
+              mesh->block_counts()[ArrayIndex(dim)];
+        } else {
+          FillPhysicalBoundary(&block, face, boundary_type);
+          continue;
+        }
+      }
+
+      const int neighbor_gid = mesh->GlobalIdOfBlock(neighbor);
+      std::size_t local_index = 0;
+      if (mesh->LookupLocalBlock(neighbor_gid, &local_index)) {
+        CopyLocalNeighbor(&block, face, mesh->local_blocks()[local_index]);
+        continue;
+      }
+
+      std::vector<Real> send_buffer;
+      std::vector<Real> recv_buffer(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)));
+      PackFace(block, face, &send_buffer);
+      const int neighbor_rank = mesh->BlockOwner(neighbor_gid);
+      MPI_Sendrecv(send_buffer.data(), static_cast<int>(send_buffer.size()), MPI_DOUBLE,
+                   neighbor_rank, block.gid * 100 + kFaceTags[face_value], recv_buffer.data(),
+                   static_cast<int>(recv_buffer.size()), MPI_DOUBLE, neighbor_rank,
+                   neighbor_gid * 100 + kFaceTags[static_cast<int>(OppositeFace(face))],
+                   MPI_COMM_WORLD, MPI_STATUS_IGNORE);
+      UnpackFace(&block, face, recv_buffer);
+    }
+  }
+}
+
+}  // namespace boundary

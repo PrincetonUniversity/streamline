@@ -1,63 +1,110 @@
+#include <cmath>
+#include <cstdlib>
 #include <iostream>
+#include <stdexcept>
+#include <string>
 
-#include "decs.hpp"
+#include "boundary.hpp"
+#include "hydro.hpp"
+#include "mesh.hpp"
+#include "parallel.hpp"
 
-#if DEBUG
+namespace {
 
-void print_gamma() {
-  std::cout << "gamma = " << eos::gamma << std::endl;
-  std::cout << "gm1 = " << eos::gm1 << std::endl;
-  std::cout << "inv_gamma = " << eos::inv_gamma << std::endl;
-  std::cout << "inv_gm1 = " << eos::inv_gm1 << std::endl;
+bool NearlyEqual(const Real a, const Real b, const Real tol = static_cast<Real>(1.0e-10)) {
+  return std::abs(a - b) <= tol;
 }
 
-void print_sim() {
-  std::cout << "ndim = " << sim::ndim << std::endl;
-  std::cout << "nvar = " << sim::nvar << std::endl;
-  std::cout << "nghost = " << sim::nghost << std::endl;
-  std::cout << "nx1 = " << sim::nx1 << std::endl;
-  std::cout << "nx2 = " << sim::nx2 << std::endl;
-  std::cout << "nx1_nx2 = " << sim::nx1_nx2 << std::endl;
-  std::cout << "nx2_nx1 = " << sim::nx2_nx1 << std::endl;
-  std::cout << "x1max = " << sim::x1max << std::endl;
-  std::cout << "x1min = " << sim::x1min << std::endl;
-  std::cout << "x2max = " << sim::x2max << std::endl;
-  std::cout << "x2min = " << sim::x2min << std::endl;
-  std::cout << "dx1 = " << sim::dx1 << std::endl;
-  std::cout << "dx2 = " << sim::dx2 << std::endl;
-  std::cout << "dx1i = " << sim::dx1i << std::endl;
-  std::cout << "dx2i = " << sim::dx2i << std::endl;
+bool RunSelfTests(const ParallelContext& parallel) {
+  bool passed = true;
+
+  {
+    HydroState primitive{};
+    primitive[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
+    primitive[ArrayIndex(hydro_index::iv1)] = static_cast<Real>(0.25);
+    if constexpr (sim::ndim >= 2) {
+      primitive[ArrayIndex(hydro_index::iv2)] = static_cast<Real>(-0.1);
+    }
+    if constexpr (sim::ndim >= 3) {
+      primitive[ArrayIndex(hydro_index::iv3)] = static_cast<Real>(0.05);
+    }
+    primitive[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.5);
+    const HydroState conserved = hydro::PrimitiveToConserved(primitive);
+    const HydroState recovered = hydro::ConservedToPrimitive(conserved);
+    for (int n = 0; n < sim::nvar; ++n) {
+      passed = passed &&
+               NearlyEqual(primitive[ArrayIndex(n)], recovered[ArrayIndex(n)],
+                           static_cast<Real>(1.0e-9));
+    }
+  }
+
+  {
+    SimulationConfig config;
+    config.nx1 = block::nx1;
+    config.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
+    config.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+    config.max_steps = 1;
+    config.output_interval = 0;
+    config.problem = ProblemKind::uniform;
+    Mesh mesh(config, &parallel);
+    boundary::ExchangeGhostZones(&mesh);
+    const ConstStateView view = mesh.GetStateView(0);
+    passed = passed &&
+             (view(hydro_index::idn, 0, sim::nghost, 0) > static_cast<Real>(0.0));
+  }
+
+  if (parallel.is_root()) {
+    std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';
+  }
+  return passed;
 }
 
-void print_block() {
-  std::cout << "nvar = " << block::nvar << std::endl;
-  std::cout << "nghost = " << block::nghost << std::endl;
-  std::cout << "nx1 = " << block::nx1 << std::endl;
-  std::cout << "nx2 = " << block::nx2 << std::endl;
+ProblemKind ParseProblem(const std::string& name) {
+  if (name == "sod") {
+    return ProblemKind::sod;
+  }
+  if (name == "kelvin_helmholtz") {
+    return ProblemKind::kelvin_helmholtz;
+  }
+  if (name == "blast") {
+    return ProblemKind::blast;
+  }
+  if (name == "uniform") {
+    return ProblemKind::uniform;
+  }
+  throw std::runtime_error("unknown problem: " + name);
 }
 
-#endif  // DEBUG
-
-class MeshBlock {
- public:
-  const unsigned int index, log_loc1, log_loc2;
-  const Real x1min, x1max, x2min, x2max;
-  const Mesh* pmy_mesh;
-  MeshBlock();
-  ~MeshBlock();
-
- private:
-};
-
-class Mesh {
- public:
-  Mesh();
-  ~Mesh();
-
- private:
-};
+}  // namespace
 
 int main(int argc, char** argv) {
-  // print_gamma();
+  ParallelContext parallel(&argc, &argv);
+
+  SimulationConfig config;
+  bool self_test = false;
+  for (int i = 1; i < argc; ++i) {
+    const std::string arg = argv[i];
+    if (arg == "--self-test") {
+      self_test = true;
+    } else if (arg == "--final-time" && i + 1 < argc) {
+      config.final_time = static_cast<Real>(std::atof(argv[++i]));
+    } else if (arg == "--max-steps" && i + 1 < argc) {
+      config.max_steps = std::atoi(argv[++i]);
+    } else if (arg == "--problem" && i + 1 < argc) {
+      config.problem = ParseProblem(argv[++i]);
+    } else if (arg == "--output-prefix" && i + 1 < argc) {
+      config.output_prefix = argv[++i];
+    }
+  }
+
+  if (self_test) {
+    return RunSelfTests(parallel) ? 0 : 1;
+  }
+
+  Mesh mesh(config, &parallel);
+  mesh.Run();
+  if (parallel.is_root()) {
+    std::cout << "completed step=" << mesh.step() << " time=" << mesh.time() << '\n';
+  }
   return 0;
 }

@@ -1,0 +1,191 @@
+#include "mesh.hpp"
+
+#include <algorithm>
+#include <iostream>
+#include <stdexcept>
+
+#include "boundary.hpp"
+#include "io.hpp"
+#include "problem.hpp"
+
+namespace {
+
+std::array<Real, 3> ComputeDx(const SimulationConfig& config) {
+  return {(config.x1max - config.x1min) / static_cast<Real>(config.nx1),
+          (sim::ndim >= 2) ? (config.x2max - config.x2min) / static_cast<Real>(config.nx2)
+                           : static_cast<Real>(1.0),
+          (sim::ndim >= 3) ? (config.x3max - config.x3min) / static_cast<Real>(config.nx3)
+                           : static_cast<Real>(1.0)};
+}
+
+}  // namespace
+
+MeshBlock::MeshBlock()
+    : conserved({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+      stage({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+      scratch({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+      fluxes{StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+             StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+             StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1})} {}
+
+Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
+    : config_(config), parallel_(parallel) {
+  if (config_.nx1 % block::nx1 != 0) {
+    throw std::runtime_error("nx1 must be divisible by BLOCK_NX1");
+  }
+  if constexpr (sim::ndim >= 2) {
+    if (config_.nx2 % block::nx2 != 0) {
+      throw std::runtime_error("nx2 must be divisible by BLOCK_NX2");
+    }
+  }
+  if constexpr (sim::ndim >= 3) {
+    if (config_.nx3 % block::nx3 != 0) {
+      throw std::runtime_error("nx3 must be divisible by BLOCK_NX3");
+    }
+  }
+
+  block_counts_[0] = config_.nx1 / block::nx1;
+  block_counts_[1] = (sim::ndim >= 2) ? config_.nx2 / block::nx2 : 1;
+  block_counts_[2] = (sim::ndim >= 3) ? config_.nx3 / block::nx3 : 1;
+  total_blocks_ = block_counts_[0] * block_counts_[1] * block_counts_[2];
+  InitializeBlocks();
+}
+
+void Mesh::Run() {
+  WriteOutput();
+  while ((config_.max_steps < 0) || (step_ < config_.max_steps)
+          && (time_ < config_.final_time)
+          && (dt_ > static_cast<Real>(0.0))
+          ) {
+    Advance();
+    if (parallel_->is_root()) {
+      std::cout << "step: " << step_ << ", time: " << time_ << ", dt: " << dt_ << '\n';
+    }
+    if (config_.output_interval > 0 && (step_ % config_.output_interval == 0)) {
+      WriteOutput();
+    }
+    if (time_ >= config_.final_time) {
+      break;
+    }
+    if (dt_ <= static_cast<Real>(0.0)) {
+      if (parallel_->is_root()) {
+        std::cout << "timestep has become non-positive, stopping simulation\n";
+      }
+      break;
+    }
+  }
+}
+
+void Mesh::Advance() {
+  boundary::ExchangeGhostZones(this);
+  const Real dt = std::min(EstimateTimestep() * config_.cfl, config_.final_time - time_);
+  dt_ = dt;  // Store the timestep for output
+  for (MeshBlock& block : local_blocks_) {
+    block.scratch = block.conserved;
+    AdvanceBlock(&block, block.conserved.ConstView(), dt, block.stage.View());
+    block.conserved = block.stage;
+  }
+
+  boundary::ExchangeGhostZones(this);
+  for (MeshBlock& block : local_blocks_) {
+    AdvanceBlock(&block, block.conserved.ConstView(), dt, block.stage.View());
+    for (int n = 0; n < sim::nvar; ++n) {
+      for (int k = 0; k < ::block::total_nx3; ++k) {
+        for (int j = 0; j < ::block::total_nx2; ++j) {
+          for (int i = 0; i < ::block::total_nx1; ++i) {
+            block.conserved(n, k, j, i) = static_cast<Real>(0.5) *
+                                          (block.scratch(n, k, j, i) +
+                                           block.stage(n, k, j, i));
+          }
+        }
+      }
+    }
+  }
+  time_ += dt;
+  ++step_;
+}
+
+void Mesh::WriteOutput() const {
+  io::WriteMesh(*this, config_.output_prefix, output_index_);
+  ++const_cast<Mesh*>(this)->output_index_;
+}
+
+ConstStateView Mesh::GetStateView(const std::size_t local_block_index) const {
+  return local_blocks_.at(local_block_index).conserved.ConstView();
+}
+
+int Mesh::BlockOwner(const int gid) const { return gid % parallel_->size(); }
+
+int Mesh::RankOfBlock(const std::array<int, 3>& logical) const {
+  return BlockOwner(GlobalIdOfBlock(logical));
+}
+
+int Mesh::GlobalIdOfBlock(const std::array<int, 3>& logical) const {
+  return logical[0] + block_counts_[0] * (logical[1] + block_counts_[1] * logical[2]);
+}
+
+bool Mesh::LookupLocalBlock(const int gid, std::size_t* local_index) const {
+  const auto it = gid_to_local_.find(gid);
+  if (it == gid_to_local_.end()) {
+    return false;
+  }
+  *local_index = it->second;
+  return true;
+}
+
+void Mesh::InitializeBlocks() {
+  const std::array<Real, 3> dx = ComputeDx(config_);
+  for (int bk = 0; bk < block_counts_[2]; ++bk) {
+    for (int bj = 0; bj < block_counts_[1]; ++bj) {
+      for (int bi = 0; bi < block_counts_[0]; ++bi) {
+        const std::array<int, 3> logical{bi, bj, bk};
+        const int gid = GlobalIdOfBlock(logical);
+        if (BlockOwner(gid) != parallel_->rank()) {
+          continue;
+        }
+
+        MeshBlock block;
+        block.gid = gid;
+        block.logical = logical;
+        block.cell_offsets = {bi * ::block::nx1, bj * ::block::nx2, bk * ::block::nx3};
+        block.dx = dx;
+        block.lower = {config_.x1min + dx[0] * static_cast<Real>(block.cell_offsets[0]),
+                       config_.x2min + dx[1] * static_cast<Real>(block.cell_offsets[1]),
+                       config_.x3min + dx[2] * static_cast<Real>(block.cell_offsets[2])};
+        block.upper = {block.lower[0] + dx[0] * static_cast<Real>(block::nx1),
+                       block.lower[1] + dx[1] * static_cast<Real>(block::nx2),
+                       block.lower[2] + dx[2] * static_cast<Real>(block::nx3)};
+        problem::InitializeBlock(config_, &block);
+        gid_to_local_[gid] = local_blocks_.size();
+        local_blocks_.push_back(std::move(block));
+      }
+    }
+  }
+}
+
+void Mesh::AdvanceBlock(MeshBlock* block, const ConstStateView& input, const Real dt,
+                        StateView output) {
+  hydro::ComputeFluxX1(input, block->fluxes[0].View());
+  if constexpr (sim::ndim >= 2) {
+    hydro::ComputeFluxX2(input, block->fluxes[1].View());
+  } else {
+    block->fluxes[1].Fill(static_cast<Real>(0.0));
+  }
+  if constexpr (sim::ndim >= 3) {
+    hydro::ComputeFluxX3(input, block->fluxes[2].View());
+  } else {
+    block->fluxes[2].Fill(static_cast<Real>(0.0));
+  }
+  const std::array<ConstStateView, 3> flux_views = {block->fluxes[0].ConstView(),
+                                                    block->fluxes[1].ConstView(),
+                                                    block->fluxes[2].ConstView()};
+  hydro::UpdateConserved(input, flux_views, block->dx, dt, output);
+}
+
+Real Mesh::EstimateTimestep() const {
+  Real local_dt = static_cast<Real>(1.0e30);
+  for (const MeshBlock& block : local_blocks_) {
+    local_dt = std::min(local_dt, hydro::EstimateDt(block.conserved.ConstView(), block.dx));
+  }
+  return parallel_->Min(local_dt);
+}
