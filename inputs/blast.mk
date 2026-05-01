@@ -1,0 +1,14 @@
+# Settings for streamline parameters
+
+PROBLEM_FILE = blast.cpp
+
+STREAM_DIM = 2
+STREAM_GPU = 0
+
+SIM_NX1 = 128
+SIM_NX2 = 128
+SIM_NX3 = 32
+
+BLOCK_NX1 = 64
+BLOCK_NX2 = 64
+BLOCK_NX3 = 32

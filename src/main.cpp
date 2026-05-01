@@ -1,7 +1,6 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
-#include <stdexcept>
 #include <string>
 
 #include "boundary.hpp"
@@ -45,7 +44,6 @@ bool RunSelfTests(const ParallelContext& parallel) {
     config.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
     config.max_steps = 1;
     config.output_interval = 0;
-    config.problem = ProblemKind::uniform;
     Mesh mesh(config, &parallel);
     boundary::ExchangeGhostZones(&mesh);
     const ConstStateView view = mesh.GetStateView(0);
@@ -57,22 +55,6 @@ bool RunSelfTests(const ParallelContext& parallel) {
     std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';
   }
   return passed;
-}
-
-ProblemKind ParseProblem(const std::string& name) {
-  if (name == "sod") {
-    return ProblemKind::sod;
-  }
-  if (name == "kelvin_helmholtz") {
-    return ProblemKind::kelvin_helmholtz;
-  }
-  if (name == "blast") {
-    return ProblemKind::blast;
-  }
-  if (name == "uniform") {
-    return ProblemKind::uniform;
-  }
-  throw std::runtime_error("unknown problem: " + name);
 }
 
 }  // namespace
@@ -90,8 +72,6 @@ int main(int argc, char** argv) {
       config.final_time = static_cast<Real>(std::atof(argv[++i]));
     } else if (arg == "--max-steps" && i + 1 < argc) {
       config.max_steps = std::atoi(argv[++i]);
-    } else if (arg == "--problem" && i + 1 < argc) {
-      config.problem = ParseProblem(argv[++i]);
     } else if (arg == "--output-prefix" && i + 1 < argc) {
       config.output_prefix = argv[++i];
     }

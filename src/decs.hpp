@@ -87,13 +87,6 @@ constexpr int VelocityIndex(const int dir) { return dir + 1; }
 }  // namespace hydro_index
 
 enum class BoundaryType : std::uint8_t { periodic = 0, outflow = 1, reflecting = 2 };
-enum class ProblemKind : std::uint8_t {
-  sod = 0,
-  kelvin_helmholtz = 1,
-  blast = 2,
-  uniform = 3
-};
-
 struct BoundaryConfig {
   std::array<BoundaryType, 3> lower{
       BoundaryType::outflow, BoundaryType::outflow, BoundaryType::outflow};
@@ -115,7 +108,6 @@ struct SimulationConfig {
   Real final_time = static_cast<Real>(0.05);
   int max_steps = -1;
   int output_interval = 16;
-  ProblemKind problem = ProblemKind::sod;
   std::string output_prefix = "streamline";
   BoundaryConfig boundaries{};
 };
@@ -141,20 +133,6 @@ inline std::string ToString(const BoundaryType boundary) {
       return "outflow";
     case BoundaryType::reflecting:
       return "reflecting";
-  }
-  return "unknown";
-}
-
-inline std::string ToString(const ProblemKind problem) {
-  switch (problem) {
-    case ProblemKind::sod:
-      return "sod";
-    case ProblemKind::kelvin_helmholtz:
-      return "kelvin_helmholtz";
-    case ProblemKind::blast:
-      return "blast";
-    case ProblemKind::uniform:
-      return "uniform";
   }
   return "unknown";
 }

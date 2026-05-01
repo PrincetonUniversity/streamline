@@ -14,7 +14,9 @@ LDLIBS := $(HDF5_LDLIBS)
 
 EXE_DIR := bin/
 EXECUTABLE := $(EXE_DIR)streamline
-SRC_FILES := $(wildcard src/*.cpp)
+CORE_SRC_FILES := $(filter-out src/problem.cpp,$(wildcard src/*.cpp))
+PGEN_FILE := src/pgen/$(PROBLEM_FILE)
+SRC_FILES := $(CORE_SRC_FILES) $(PGEN_FILE)
 HPP_FILES := $(wildcard src/*.hpp)
 OBJ_DIR := obj/
 OBJ_FILES := $(addprefix $(OBJ_DIR),$(notdir $(SRC_FILES:.cpp=.o)))
