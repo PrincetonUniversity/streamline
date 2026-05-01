@@ -1,2 +1,4 @@
 NamespaceIndentation: All
 AllowShortFunctionsOnASingleLine: Empty
+Standard: c++20
+IndentWidth: 2

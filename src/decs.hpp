@@ -1,10 +1,13 @@
 #ifndef DECS_HPP
 #define DECS_HPP
 
-#include <algorithm>
-#include <type_traits>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string>
 
-// Define real types
+#include "stream_macros.hpp"
+
 #ifndef ConsReal
 #define ConsReal double
 #endif
@@ -15,126 +18,149 @@ using Real = ConsReal;
 #endif
 using FReal = FluxReal;
 
-#if Real == FluxReal
-#define Real2Flux(x) (x)
-#define Flux2Real(x) (x)
-#else
-#define Real2Flux(x) static_cast<FReal>(x)
-#define Flux2Real(x) static_cast<Real>(x)
-#endif
-
-// Define debug flag
-#define DEBUG 1
-
-// for OpenMP 4.0 SIMD vectorization, control width of SIMD lanes
-#if defined(__AVX512F__)
-#define SIMD_WIDTH 8
-#elif defined(__AVX__)
-#define SIMD_WIDTH 4
-#elif defined(__SSE2__)
-#define SIMD_WIDTH 2
-#else
-#define SIMD_WIDTH 4
-#endif
-
-#define CACHELINE_BYTES 64
-
-// MPI related
-#ifndef MPI_NUM_RANKS
-#define MPI_NUM_RANKS 1
-#endif
-#ifndef MPI_ENABLED
-#define MPI_ENABLED 0
-#endif
-
-// Helper functions
-template <typename T>
-constexpr T ceil_constexpr(double x) {
-  static_assert(std::is_integral<T>::value, "ceil_constexpr requires an integral T");
-  if (static_cast<T>(x) == x) {
-    return static_cast<T>(x);
-  } else {
-    return static_cast<T>(x + 1);
-  }
-}
-
-// Setup namespaces
 namespace eos {
 #ifndef GAMMA
-#define GAMMA 5. / 3.
+#define GAMMA (5.0 / 3.0)
 #endif
-  constexpr Real gamma = GAMMA;
-  constexpr Real gm1 = gamma - 1.;
-  constexpr Real inv_gamma = 1. / gamma;
-  constexpr Real inv_gm1 = 1. / gm1;
-
-  static_assert(gamma > 1.0, "GAMMA must be greater than 1");
+constexpr Real gamma = static_cast<Real>(GAMMA);
+constexpr Real gm1 = gamma - static_cast<Real>(1.0);
+constexpr Real inv_gamma = static_cast<Real>(1.0) / gamma;
+constexpr Real inv_gm1 = static_cast<Real>(1.0) / gm1;
+static_assert(gamma > static_cast<Real>(1.0), "GAMMA must be greater than one");
 }  // namespace eos
 
 namespace sim {
-  constexpr unsigned int ndim = 2;
-  constexpr unsigned int nvar = 4;
-  constexpr unsigned int nghost = 2;
+#ifndef STREAM_DIM
+#define STREAM_DIM 2
+#endif
+constexpr int ndim = STREAM_DIM;
+static_assert(ndim >= 1 && ndim <= 3, "STREAM_DIM must be 1, 2, or 3");
+
+constexpr int nghost = 2;
+constexpr int nvar = ndim + 2;
+constexpr int reconstruction_order = 2;
+constexpr Real pressure_floor = static_cast<Real>(1.0e-12);
+constexpr Real density_floor = static_cast<Real>(1.0e-12);
+
 #ifndef SIM_NX1
 #define SIM_NX1 128
 #endif
-  constexpr unsigned int nx1 = SIM_NX1;
 #ifndef SIM_NX2
 #define SIM_NX2 128
 #endif
-  constexpr unsigned int nx2 = SIM_NX2;
-  constexpr Real nx1_nx2 = nx1 / static_cast<Real>(nx2);
-  constexpr Real nx2_nx1 = nx2 / static_cast<Real>(nx1);
-  constexpr unsigned int ncells = nx1 * nx2;
-#ifndef SIM_X1MAX
-  constexpr Real x1max = std::max(nx1_nx2, nx2_nx1) * 0.5;
-#else
-  constexpr Real xmax = SIM_XMAX;
+#ifndef SIM_NX3
+#define SIM_NX3 32
 #endif
-#ifndef SIM_X1MIN
-  constexpr Real x1min = -x1max;
-#else
-  constexpr Real xmin = SIM_XMIN;
-#endif
-#ifndef SIM_X2MAX
-  constexpr Real x2max = nx2_nx1 * x1max;
-#else
-  constexpr Real xmax = SIM_XMAX;
-#endif
-#ifndef SIM_X2MIN
-  constexpr Real x2min = nx2_nx1 * x1min;
-#else
-  constexpr Real xmin = SIM_XMIN;
-#endif
-  constexpr Real dx1 = (x1max - x1min) / nx1;
-  constexpr Real dx2 = (x2max - x2min) / nx2;
-  constexpr Real dx1i = 1. / dx1;
-  constexpr Real dx2i = 1. / dx2;
-#ifndef BLOCK_NX1
-#define BLOCK_NX1 SIM_NX1
-#endif
-#ifndef BLOCK_NX2
-#define BLOCK_NX2 SIM_NX2
-#endif
-  constexpr unsigned int nblocks1 = nx1 / BLOCK_NX1;
-  constexpr unsigned int nblocks2 = nx2 / BLOCK_NX2;
-  constexpr unsigned int nblocks = nblocks1 * nblocks2;
-  constexpr unsigned int nlocal =
-      ceil_constexpr<unsigned int>(nblocks / static_cast<double>(MPI_NUM_RANKS));
+
+constexpr int default_nx1 = SIM_NX1;
+constexpr int default_nx2 = (ndim >= 2) ? SIM_NX2 : 1;
+constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
 }  // namespace sim
 
 namespace block {
-  constexpr unsigned int nvar = sim::nvar;
-  constexpr unsigned int nghost = sim::nghost;
-  constexpr unsigned int nx1 = BLOCK_NX1;
-  constexpr unsigned int nx2 = BLOCK_NX2;
+#ifndef BLOCK_NX1
+#define BLOCK_NX1 64
+#endif
+#ifndef BLOCK_NX2
+#define BLOCK_NX2 64
+#endif
+#ifndef BLOCK_NX3
+#define BLOCK_NX3 32
+#endif
+constexpr int nx1 = BLOCK_NX1;
+constexpr int nx2 = (sim::ndim >= 2) ? BLOCK_NX2 : 1;
+constexpr int nx3 = (sim::ndim >= 3) ? BLOCK_NX3 : 1;
+constexpr int total_nx1 = nx1 + 2 * sim::nghost;
+constexpr int total_nx2 = (sim::ndim >= 2) ? nx2 + 2 * sim::nghost : 1;
+constexpr int total_nx3 = (sim::ndim >= 3) ? nx3 + 2 * sim::nghost : 1;
 }  // namespace block
 
-static_assert(sim::nx1 % block::nx1 == 0, "SIM_NX1 must be divisible by BLOCK_NX1");
-static_assert(sim::nx2 % block::nx2 == 0, "SIM_NX2 must be divisible by BLOCK_NX2");
+namespace hydro_index {
+constexpr int idn = 0;
+constexpr int iv1 = 1;
+constexpr int iv2 = 2;
+constexpr int iv3 = 3;
+constexpr int ien = sim::ndim + 1;
 
-// Forward declarations of classes
+constexpr int MomentumIndex(const int dir) { return dir + 1; }
+constexpr int VelocityIndex(const int dir) { return dir + 1; }
+}  // namespace hydro_index
+
+enum class BoundaryType : std::uint8_t { periodic = 0, outflow = 1, reflecting = 2 };
+enum class ProblemKind : std::uint8_t {
+  sod = 0,
+  kelvin_helmholtz = 1,
+  blast = 2,
+  uniform = 3
+};
+
+struct BoundaryConfig {
+  std::array<BoundaryType, 3> lower{
+      BoundaryType::outflow, BoundaryType::outflow, BoundaryType::outflow};
+  std::array<BoundaryType, 3> upper{
+      BoundaryType::outflow, BoundaryType::outflow, BoundaryType::outflow};
+};
+
+struct SimulationConfig {
+  int nx1 = sim::default_nx1;
+  int nx2 = sim::default_nx2;
+  int nx3 = sim::default_nx3;
+  Real x1min = static_cast<Real>(0.0);
+  Real x1max = static_cast<Real>(1.0);
+  Real x2min = static_cast<Real>(0.0);
+  Real x2max = static_cast<Real>(1.0);
+  Real x3min = static_cast<Real>(0.0);
+  Real x3max = static_cast<Real>(1.0);
+  Real cfl = static_cast<Real>(0.4);
+  Real final_time = static_cast<Real>(0.05);
+  int max_steps = -1;
+  int output_interval = 16;
+  ProblemKind problem = ProblemKind::sod;
+  std::string output_prefix = "streamline";
+  BoundaryConfig boundaries{};
+};
+
 class Mesh;
 class MeshBlock;
+
+constexpr int ActiveBegin(const int dim) { return (dim < sim::ndim) ? sim::nghost : 0; }
+
+constexpr int ActiveExtent(const int dim) {
+  return (dim == 0) ? block::nx1 : ((dim == 1) ? block::nx2 : block::nx3);
+}
+
+constexpr int TotalExtent(const int dim) {
+  return (dim == 0) ? block::total_nx1 : ((dim == 1) ? block::total_nx2 : block::total_nx3);
+}
+
+inline std::string ToString(const BoundaryType boundary) {
+  switch (boundary) {
+    case BoundaryType::periodic:
+      return "periodic";
+    case BoundaryType::outflow:
+      return "outflow";
+    case BoundaryType::reflecting:
+      return "reflecting";
+  }
+  return "unknown";
+}
+
+inline std::string ToString(const ProblemKind problem) {
+  switch (problem) {
+    case ProblemKind::sod:
+      return "sod";
+    case ProblemKind::kelvin_helmholtz:
+      return "kelvin_helmholtz";
+    case ProblemKind::blast:
+      return "blast";
+    case ProblemKind::uniform:
+      return "uniform";
+  }
+  return "unknown";
+}
+
+constexpr std::size_t ArrayIndex(const int value) {
+  return static_cast<std::size_t>(value);
+}
 
 #endif  // DECS_HPP
