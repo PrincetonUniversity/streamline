@@ -1,10 +1,14 @@
-# Settings for slipstream parameters
+# Settings for streamline parameters
 
-SIM_NX1 = 19200
-SIM_NX2 = 4320
-#SIM_X1_MIN = -0.5
-#SIM_X1_MAX = 0.5
-#SIM_X2_MIN = -0.5
-#SIM_X2_MAX = 0.5
-BLOCK_NX1 = 240
-BLOCK_NX2 = 240
+PROBLEM_FILE = sod.cpp
+
+STREAM_DIM = 2
+STREAM_GPU = 0
+
+SIM_NX1 = 128
+SIM_NX2 = 128
+SIM_NX3 = 32
+
+BLOCK_NX1 = 64
+BLOCK_NX2 = 64
+BLOCK_NX3 = 32
