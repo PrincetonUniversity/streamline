@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-import math
+import numpy as np
 
 from scripts.utils import streamline
 
@@ -25,14 +25,14 @@ def prepare() -> None:
 
 
 def _sound_speed(density: float, pressure: float) -> float:
-    return math.sqrt(GAMMA * pressure / density)
+    return float(np.sqrt(GAMMA * pressure / density))
 
 
 def _pressure_function(pressure: float, density: float, initial_pressure: float) -> tuple[float, float]:
     if pressure > initial_pressure:
         a = 2.0 / ((GAMMA + 1.0) * density)
         b = (GAMMA - 1.0) * initial_pressure / (GAMMA + 1.0)
-        root = math.sqrt(a / (pressure + b))
+        root = float(np.sqrt(a / (pressure + b)))
         value = (pressure - initial_pressure) * root
         derivative = root * (1.0 - 0.5 * (pressure - initial_pressure) / (pressure + b))
         return value, derivative
@@ -64,47 +64,72 @@ def _star_state() -> tuple[float, float]:
     return pressure, velocity
 
 
-def _sample_exact_sod(x: float, pressure_star: float, velocity_star: float) -> tuple[float, float, float]:
-    xi = (x - 0.5) / FINAL_TIME
+def _exact_sod(positions: np.ndarray, pressure_star: float, velocity_star: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    xi = (positions - 0.5) / FINAL_TIME
     left_sound = _sound_speed(LEFT_DENSITY, LEFT_PRESSURE)
     right_sound = _sound_speed(RIGHT_DENSITY, RIGHT_PRESSURE)
+    density = np.empty_like(positions)
+    velocity = np.empty_like(positions)
+    pressure = np.empty_like(positions)
 
-    if xi <= velocity_star:
-        if pressure_star > LEFT_PRESSURE:
-            raise ValueError("unexpected left shock for Sod setup")
+    if pressure_star > LEFT_PRESSURE:
+        raise ValueError("unexpected left shock for Sod setup")
 
-        head_speed = LEFT_VELOCITY - left_sound
-        star_sound = left_sound * (pressure_star / LEFT_PRESSURE) ** ((GAMMA - 1.0) / (2.0 * GAMMA))
-        tail_speed = velocity_star - star_sound
-        if xi <= head_speed:
-            return LEFT_DENSITY, LEFT_VELOCITY, LEFT_PRESSURE
-        if xi > tail_speed:
-            density = LEFT_DENSITY * (pressure_star / LEFT_PRESSURE) ** (1.0 / GAMMA)
-            return density, velocity_star, pressure_star
-
-        factor = 2.0 / (GAMMA + 1.0)
-        velocity = factor * (left_sound + 0.5 * (GAMMA - 1.0) * LEFT_VELOCITY + xi)
-        sound = factor * (left_sound + 0.5 * (GAMMA - 1.0) * (LEFT_VELOCITY - xi))
-        density = LEFT_DENSITY * (sound / left_sound) ** (2.0 / (GAMMA - 1.0))
-        pressure = LEFT_PRESSURE * (sound / left_sound) ** (2.0 * GAMMA / (GAMMA - 1.0))
-        return density, velocity, pressure
-
-    shock_speed = RIGHT_VELOCITY + right_sound * math.sqrt(
-        0.5 * ((GAMMA + 1.0) * pressure_star / (GAMMA * RIGHT_PRESSURE)) +
-        0.5 * (GAMMA - 1.0) / GAMMA
+    head_speed = LEFT_VELOCITY - left_sound
+    star_sound = left_sound * (pressure_star / LEFT_PRESSURE) ** ((GAMMA - 1.0) / (2.0 * GAMMA))
+    tail_speed = velocity_star - star_sound
+    shock_speed = RIGHT_VELOCITY + right_sound * float(
+        np.sqrt(
+            0.5 * ((GAMMA + 1.0) * pressure_star / (GAMMA * RIGHT_PRESSURE)) +
+            0.5 * (GAMMA - 1.0) / GAMMA
+        )
     )
-    if xi >= shock_speed:
-        return RIGHT_DENSITY, RIGHT_VELOCITY, RIGHT_PRESSURE
-
-    density = RIGHT_DENSITY * (
+    left_star_density = LEFT_DENSITY * (pressure_star / LEFT_PRESSURE) ** (1.0 / GAMMA)
+    right_star_density = RIGHT_DENSITY * (
         (pressure_star / RIGHT_PRESSURE + (GAMMA - 1.0) / (GAMMA + 1.0))
         / (((GAMMA - 1.0) / (GAMMA + 1.0)) * pressure_star / RIGHT_PRESSURE + 1.0)
     )
-    return density, velocity_star, pressure_star
+    factor = 2.0 / (GAMMA + 1.0)
+
+    left_mask = xi <= velocity_star
+    left_data_mask = left_mask & (xi <= head_speed)
+    left_star_mask = left_mask & (xi > tail_speed)
+    left_fan_mask = left_mask & ~(left_data_mask | left_star_mask)
+
+    density[left_data_mask] = LEFT_DENSITY
+    velocity[left_data_mask] = LEFT_VELOCITY
+    pressure[left_data_mask] = LEFT_PRESSURE
+
+    density[left_star_mask] = left_star_density
+    velocity[left_star_mask] = velocity_star
+    pressure[left_star_mask] = pressure_star
+
+    if np.any(left_fan_mask):
+        xi_fan = xi[left_fan_mask]
+        fan_velocity = factor * (left_sound + 0.5 * (GAMMA - 1.0) * LEFT_VELOCITY + xi_fan)
+        fan_sound = factor * (left_sound + 0.5 * (GAMMA - 1.0) * (LEFT_VELOCITY - xi_fan))
+        density[left_fan_mask] = LEFT_DENSITY * (fan_sound / left_sound) ** (2.0 / (GAMMA - 1.0))
+        velocity[left_fan_mask] = fan_velocity
+        pressure[left_fan_mask] = LEFT_PRESSURE * (fan_sound / left_sound) ** (
+            2.0 * GAMMA / (GAMMA - 1.0)
+        )
+
+    right_data_mask = ~left_mask & (xi >= shock_speed)
+    right_star_mask = ~left_mask & ~right_data_mask
+
+    density[right_data_mask] = RIGHT_DENSITY
+    velocity[right_data_mask] = RIGHT_VELOCITY
+    pressure[right_data_mask] = RIGHT_PRESSURE
+
+    density[right_star_mask] = right_star_density
+    velocity[right_star_mask] = velocity_star
+    pressure[right_star_mask] = pressure_star
+
+    return density, velocity, pressure
 
 
-def _l1_error(values: list[float], reference: list[float]) -> float:
-    return sum(abs(value - exact) for value, exact in zip(values, reference)) / len(values)
+def _l1_error(values: np.ndarray, reference: np.ndarray) -> float:
+    return float(np.mean(np.abs(values - reference)))
 
 
 def run() -> None:
@@ -135,21 +160,19 @@ def run() -> None:
 
     final_index = streamline.latest_output_index(output_prefix)
     density, velocity, pressure = streamline.active_line_density_velocity_pressure(output_prefix, final_index)
+    density_array = np.asarray(density)
+    velocity_array = np.asarray(velocity)
+    pressure_array = np.asarray(pressure)
 
     pressure_star, velocity_star = _star_state()
-    coordinates = [(index + 0.5) / NX1 for index in range(NX1)]
-    exact_density: list[float] = []
-    exact_velocity: list[float] = []
-    exact_pressure: list[float] = []
-    for x in coordinates:
-        rho, vel, pre = _sample_exact_sod(x, pressure_star, velocity_star)
-        exact_density.append(rho)
-        exact_velocity.append(vel)
-        exact_pressure.append(pre)
+    coordinates = (np.arange(NX1, dtype=float) + 0.5) / NX1
+    exact_density, exact_velocity, exact_pressure = _exact_sod(
+        coordinates, pressure_star, velocity_star
+    )
 
-    density_error = _l1_error(density, exact_density)
-    velocity_error = _l1_error(velocity, exact_velocity)
-    pressure_error = _l1_error(pressure, exact_pressure)
+    density_error = _l1_error(density_array, exact_density)
+    velocity_error = _l1_error(velocity_array, exact_velocity)
+    pressure_error = _l1_error(pressure_array, exact_pressure)
     PASSED = density_error < 0.03 and velocity_error < 0.04 and pressure_error < 0.035
 
 
