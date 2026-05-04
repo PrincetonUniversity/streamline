@@ -72,6 +72,8 @@ int main(int argc, char** argv) {
       config.final_time = static_cast<Real>(std::atof(argv[++i]));
     } else if (arg == "--max-steps" && i + 1 < argc) {
       config.max_steps = std::atoi(argv[++i]);
+    } else if (arg == "--output-interval" && i + 1 < argc) {
+      config.output_interval = std::atoi(argv[++i]);
     } else if (arg == "--output-prefix" && i + 1 < argc) {
       config.output_prefix = argv[++i];
     }

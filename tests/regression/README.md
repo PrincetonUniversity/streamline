@@ -9,14 +9,14 @@ This directory mirrors the Athena++ regression-test layout:
 From the repository root, run:
 
 ```bash
-python3 testsregression/run_tests.py
+python3 tests/regression/run_tests.py
 ```
 
 Or run selected suites / tests:
 
 ```bash
-python3 testsregression/run_tests.py flux
-python3 testsregression/run_tests.py pgen/presets
+python3 tests/regression/run_tests.py hydro
+python3 tests/regression/run_tests.py pgen/presets
 make regression
 ```
 
@@ -27,5 +27,5 @@ Each test module must define:
 - `analyze()`
 
 The runner restores the original `settings.mk` after each test and builds into
-`testsregression/bin/` and `testsregression/obj/` so the main workspace build
+`tests/regression/bin/` and `tests/regression/obj/` so the main workspace build
 artifacts are left untouched.
