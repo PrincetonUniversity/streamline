@@ -65,3 +65,8 @@ meshtest.dat
 
 # compiled doxygen file
 doc/doxy*
+
+# regression artifacts
+tests/regression/bin/
+tests/regression/obj/
+tests/regression/tmp/
