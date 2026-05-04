@@ -38,7 +38,7 @@ DEFS := -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
 
 # Generally useful targets
 
-.PHONY : all dirs clean test
+.PHONY : all dirs clean test regression
 
 all : dirs $(EXECUTABLE)
 
@@ -68,6 +68,9 @@ $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 
 test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
+
+regression :
+	python3 tests/regression/run_tests.py
 
 clean :
 	rm -rf $(OBJ_DIR)*
