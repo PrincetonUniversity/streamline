@@ -5,6 +5,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import numpy as np
+
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REGRESSION_ROOT = REPO_ROOT / "tests" / "regression"
@@ -98,6 +100,11 @@ def run_binary(*args: str) -> str:
     return run_command(*command)
 
 
+def run_mpi_binary(ranks: int, *args: str) -> str:
+    command = ["mpiexec", "--oversubscribe", "-n", str(ranks), str(EXECUTABLE), *args]
+    return run_command(*command)
+
+
 def output_prefix(name: str) -> Path:
     reset_runtime_dirs()
     return TMP_DIR / name
@@ -131,29 +138,88 @@ def h5_dataset(prefix: Path, output_index: int, dataset: str) -> tuple[tuple[int
     return dims, values
 
 
-def active_line_density_velocity_pressure(prefix: Path, output_index: int) -> tuple[list[float], list[float], list[float]]:
-    dims, values = h5_dataset(prefix, output_index, "/blocks/block_0000/conserved")
-    if len(dims) != 4:
-        raise ValueError(f"expected 4D conserved dataset, got {dims}")
-    if dims[1] != 1 or dims[2] != 1:
-        raise ValueError(f"expected 1D single-block output, got {dims}")
+def stitched_conserved(prefix: Path, output_index: int) -> tuple[np.ndarray, tuple[float, float, float], tuple[float, float, float]]:
+    filename = output_path(prefix, output_index)
+    with h5py.File(filename, "r") as handle:
+        blocks = sorted(handle["blocks"].values(), key=lambda group: int(group.attrs["gid"]))
+        if not blocks:
+            raise ValueError(f"no blocks found in {filename}")
 
-    nvar, _, _, total_nx1 = dims
-    nghost = (total_nx1 - int(setting_value("BLOCK_NX1"))) // 2
-    active_nx1 = total_nx1 - 2 * nghost
-    var_stride = dims[1] * dims[2] * dims[3]
+        sample = blocks[0]["conserved"][()]
+        if sample.ndim != 4:
+            raise ValueError(f"expected 4D conserved dataset, got {sample.shape}")
 
-    def component(index: int) -> list[float]:
-        start = index * var_stride + nghost
-        return values[start : start + active_nx1]
+        active_nx1 = int(setting_value("BLOCK_NX1"))
+        active_nx2 = int(setting_value("BLOCK_NX2"))
+        active_nx3 = int(setting_value("BLOCK_NX3"))
+        total_nx1 = sample.shape[-1]
+        total_nx2 = sample.shape[-2]
+        total_nx3 = sample.shape[-3]
+        nghost_x1 = (total_nx1 - active_nx1) // 2
+        nghost_x2 = (total_nx2 - active_nx2) // 2
+        nghost_x3 = (total_nx3 - active_nx3) // 2
 
-    density = component(0)
-    momentum = component(1)
-    total_energy = component(nvar - 1)
-    velocity = [mom / rho for rho, mom in zip(density, momentum)]
+        logicals = [
+            (
+                int(group.attrs["logical_i"]),
+                int(group.attrs["logical_j"]),
+                int(group.attrs["logical_k"]),
+            )
+            for group in blocks
+        ]
+        block_counts = (
+            max(logical[0] for logical in logicals) + 1,
+            max(logical[1] for logical in logicals) + 1,
+            max(logical[2] for logical in logicals) + 1,
+        )
+        stitched = np.empty(
+            (
+                sample.shape[0],
+                block_counts[2] * active_nx3,
+                block_counts[1] * active_nx2,
+                block_counts[0] * active_nx1,
+            ),
+            dtype=float,
+        )
+        lower = [float("inf"), float("inf"), float("inf")]
+        upper = [float("-inf"), float("-inf"), float("-inf")]
+
+        for group, logical in zip(blocks, logicals):
+            data = group["conserved"][()]
+            active = data[
+                :,
+                nghost_x3 : nghost_x3 + active_nx3,
+                nghost_x2 : nghost_x2 + active_nx2,
+                nghost_x1 : nghost_x1 + active_nx1,
+            ]
+            i0 = logical[0] * active_nx1
+            j0 = logical[1] * active_nx2
+            k0 = logical[2] * active_nx3
+            stitched[:, k0 : k0 + active_nx3, j0 : j0 + active_nx2, i0 : i0 + active_nx1] = active
+
+            lower[0] = min(lower[0], float(group.attrs["x1min"]))
+            lower[1] = min(lower[1], float(group.attrs["x2min"]))
+            lower[2] = min(lower[2], float(group.attrs["x3min"]))
+            upper[0] = max(upper[0], float(group.attrs["x1max"]))
+            upper[1] = max(upper[1], float(group.attrs["x2max"]))
+            upper[2] = max(upper[2], float(group.attrs["x3max"]))
+
+    return stitched, (lower[0], lower[1], lower[2]), (upper[0], upper[1], upper[2])
+
+
+def active_line_density_velocity_pressure(prefix: Path, output_index: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    conserved, _, _ = stitched_conserved(prefix, output_index)
+    if conserved.shape[1] != 1 or conserved.shape[2] != 1:
+        raise ValueError(f"expected 1D stitched output, got {conserved.shape}")
+
+    density = conserved[0, 0, 0, :]
+    momentum = conserved[1, 0, 0, :]
+    total_energy = conserved[-1, 0, 0, :]
+    velocity = momentum / density
     gamma = 5.0 / 3.0
-    pressure = [
-        max((energy - 0.5 * rho * vel * vel) * (gamma - 1.0), 0.0)
-        for rho, vel, energy in zip(density, velocity, total_energy)
-    ]
+    pressure = np.maximum((total_energy - 0.5 * density * velocity * velocity) * (gamma - 1.0), 0.0)
     return density, velocity, pressure
+
+
+def max_abs_diff(a: np.ndarray, b: np.ndarray) -> float:
+    return float(np.max(np.abs(a - b)))

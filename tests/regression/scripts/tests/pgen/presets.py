@@ -12,7 +12,7 @@ def prepare() -> None:
 
 
 def run() -> None:
-    for preset in ("sod", "kelvin_helmholtz", "blast", "uniform"):
+    for preset in ("sod", "kelvin_helmholtz", "blast", "uniform", "linear_wave", "blast_wave", "carbuncle"):
         streamline.apply_input_preset(preset)
         streamline.build()
         output = streamline.run_binary("--self-test")

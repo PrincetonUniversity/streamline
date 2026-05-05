@@ -1,6 +1,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 #include "boundary.hpp"
@@ -12,6 +13,19 @@ namespace {
 
 bool NearlyEqual(const Real a, const Real b, const Real tol = static_cast<Real>(1.0e-10)) {
   return std::abs(a - b) <= tol;
+}
+
+BoundaryType ParseBoundary(const std::string& name) {
+  if (name == "periodic") {
+    return BoundaryType::periodic;
+  }
+  if (name == "outflow") {
+    return BoundaryType::outflow;
+  }
+  if (name == "reflecting") {
+    return BoundaryType::reflecting;
+  }
+  throw std::runtime_error("unknown boundary: " + name);
 }
 
 bool RunSelfTests(const ParallelContext& parallel) {
@@ -74,6 +88,18 @@ int main(int argc, char** argv) {
       config.max_steps = std::atoi(argv[++i]);
     } else if (arg == "--output-interval" && i + 1 < argc) {
       config.output_interval = std::atoi(argv[++i]);
+    } else if (arg == "--x1-boundary" && i + 1 < argc) {
+      const BoundaryType boundary = ParseBoundary(argv[++i]);
+      config.boundaries.lower[0] = boundary;
+      config.boundaries.upper[0] = boundary;
+    } else if (arg == "--x2-boundary" && i + 1 < argc) {
+      const BoundaryType boundary = ParseBoundary(argv[++i]);
+      config.boundaries.lower[1] = boundary;
+      config.boundaries.upper[1] = boundary;
+    } else if (arg == "--x3-boundary" && i + 1 < argc) {
+      const BoundaryType boundary = ParseBoundary(argv[++i]);
+      config.boundaries.lower[2] = boundary;
+      config.boundaries.upper[2] = boundary;
     } else if (arg == "--output-prefix" && i + 1 < argc) {
       config.output_prefix = argv[++i];
     }
