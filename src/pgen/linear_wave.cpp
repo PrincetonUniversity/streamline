@@ -1,0 +1,26 @@
+#include "../problem.hpp"
+
+#include <cmath>
+
+namespace problem {
+
+const char* Name() { return "linear_wave"; }
+
+void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
+  constexpr Real amplitude = static_cast<Real>(1.0e-4);
+  constexpr Real two_pi = static_cast<Real>(6.2831853071795864769);
+  constexpr Real sound_speed = static_cast<Real>(1.2909944487358056);
+
+  detail::InitializeCells(block, [&](const int, const int, const int, const Real x, const Real,
+                                     const Real, HydroState* primitive) {
+    const Real phase =
+        two_pi * (x - config.x1min) / (config.x1max - config.x1min);
+    const Real perturbation = amplitude * std::sin(phase);
+    (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0) + perturbation;
+    (*primitive)[ArrayIndex(hydro_index::iv1)] = sound_speed * perturbation;
+    (*primitive)[ArrayIndex(hydro_index::ien)] =
+        static_cast<Real>(1.0) + eos::gamma * perturbation;
+  });
+}
+
+}  // namespace problem

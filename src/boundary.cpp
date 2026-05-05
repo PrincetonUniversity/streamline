@@ -3,6 +3,7 @@
 #include <mpi.h>
 
 #include <array>
+#include <utility>
 #include <vector>
 
 #include "mesh.hpp"
@@ -10,6 +11,15 @@
 namespace {
 
 constexpr int kFaceTags[6] = {10, 11, 12, 13, 14, 15};
+
+struct PendingExchange {
+  MeshBlock* block = nullptr;
+  Face face = static_cast<Face>(0);
+  std::vector<Real> send_buffer;
+  std::vector<Real> recv_buffer;
+  MPI_Request recv_request = MPI_REQUEST_NULL;
+  MPI_Request send_request = MPI_REQUEST_NULL;
+};
 
 std::array<int, 3> NeighborLogical(const std::array<int, 3>& logical, const Face face) {
   std::array<int, 3> neighbor = logical;
@@ -197,6 +207,7 @@ void CopyLocalNeighbor(MeshBlock* destination, const Face face, const MeshBlock&
 }
 
 void ExchangeGhostZones(Mesh* mesh) {
+  std::vector<PendingExchange> pending;
   for (MeshBlock& block : mesh->local_blocks()) {
     for (int face_value = 0; face_value < 2 * sim::ndim; ++face_value) {
       const Face face = static_cast<Face>(face_value);
@@ -225,17 +236,27 @@ void ExchangeGhostZones(Mesh* mesh) {
         continue;
       }
 
-      std::vector<Real> send_buffer;
-      std::vector<Real> recv_buffer(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)));
-      PackFace(block, face, &send_buffer);
+      pending.emplace_back();
+      PendingExchange& exchange = pending.back();
+      exchange.block = &block;
+      exchange.face = face;
+      exchange.recv_buffer.resize(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)));
+      PackFace(block, face, &exchange.send_buffer);
       const int neighbor_rank = mesh->BlockOwner(neighbor_gid);
-      MPI_Sendrecv(send_buffer.data(), static_cast<int>(send_buffer.size()), MPI_DOUBLE,
-                   neighbor_rank, block.gid * 100 + kFaceTags[face_value], recv_buffer.data(),
-                   static_cast<int>(recv_buffer.size()), MPI_DOUBLE, neighbor_rank,
-                   neighbor_gid * 100 + kFaceTags[static_cast<int>(OppositeFace(face))],
-                   MPI_COMM_WORLD, MPI_STATUS_IGNORE);
-      UnpackFace(&block, face, recv_buffer);
+      MPI_Irecv(exchange.recv_buffer.data(), static_cast<int>(exchange.recv_buffer.size()),
+                MPI_DOUBLE, neighbor_rank,
+                neighbor_gid * 100 + kFaceTags[static_cast<int>(OppositeFace(face))],
+                MPI_COMM_WORLD, &exchange.recv_request);
+      MPI_Isend(exchange.send_buffer.data(), static_cast<int>(exchange.send_buffer.size()),
+                MPI_DOUBLE, neighbor_rank, block.gid * 100 + kFaceTags[face_value],
+                MPI_COMM_WORLD, &exchange.send_request);
     }
+  }
+
+  for (PendingExchange& exchange : pending) {
+    MPI_Wait(&exchange.recv_request, MPI_STATUS_IGNORE);
+    MPI_Wait(&exchange.send_request, MPI_STATUS_IGNORE);
+    UnpackFace(exchange.block, exchange.face, exchange.recv_buffer);
   }
 }
 

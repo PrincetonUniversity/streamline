@@ -53,16 +53,19 @@ Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
 
 void Mesh::Run() {
   WriteOutput();
+  bool wrote_output_after_advance = false;
   while ((config_.max_steps < 0) || (step_ < config_.max_steps)
           && (time_ < config_.final_time)
           && (dt_ > static_cast<Real>(0.0))
           ) {
     Advance();
+    wrote_output_after_advance = false;
     if (parallel_->is_root()) {
       std::cout << "step: " << step_ << ", time: " << time_ << ", dt: " << dt_ << '\n';
     }
     if (config_.output_interval > 0 && (step_ % config_.output_interval == 0)) {
       WriteOutput();
+      wrote_output_after_advance = true;
     }
     if (time_ >= config_.final_time) {
       break;
@@ -73,6 +76,9 @@ void Mesh::Run() {
       }
       break;
     }
+  }
+  if (step_ > 0 && !wrote_output_after_advance) {
+    WriteOutput();
   }
 }
 
