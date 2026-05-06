@@ -48,17 +48,65 @@ def clean_runtime_dirs() -> None:
     reset_runtime_dirs()
 
 
+def optional_setting_value(key: str) -> str | None:
+    pattern = re.compile(rf"^{re.escape(key)}\s*=\s*(.+)$", re.MULTILINE)
+    match = pattern.search(read_settings_text())
+    return None if match is None else match.group(1).strip()
+
+
+def upsert_setting(contents: str, key: str, value: str) -> str:
+    pattern = re.compile(rf"^({re.escape(key)}\s*=\s*)(.+)$", re.MULTILINE)
+    updated, count = pattern.subn(rf"\g<1>{value}", contents, count=1)
+    if count == 1:
+        return updated
+
+    lines = contents.splitlines()
+    insertion_index = 2 if len(lines) >= 2 and lines[1] == "" else 0
+    lines.insert(insertion_index, f"{key} = {value}")
+    if insertion_index > 0:
+        lines.insert(insertion_index + 1, "")
+    return "\n".join(lines) + "\n"
+
+
+def infer_default_compiler_choice() -> str:
+    try:
+        completed = subprocess.run(
+            ["c++", "--version"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+    except (FileNotFoundError, subprocess.CalledProcessError):
+        return "g++"
+
+    version_text = f"{completed.stdout}\n{completed.stderr}".lower()
+    if "apple clang" in version_text:
+        return "clang++-apple"
+    if "intel" in version_text or "oneapi" in version_text or "icpx" in version_text:
+        return "icpx"
+    if "clang" in version_text:
+        return "clang++"
+    if "g++" in version_text or "gcc" in version_text:
+        return "g++"
+    return "g++"
+
+
 def apply_input_preset(name: str) -> None:
     source = INPUTS_DIR / f"{name}.mk"
-    SETTINGS_PATH.write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+    compiler_choice = optional_setting_value("COMPILER_CHOICE") or infer_default_compiler_choice()
+    contents = source.read_text(encoding="utf-8")
+    SETTINGS_PATH.write_text(
+        upsert_setting(contents, "COMPILER_CHOICE", compiler_choice),
+        encoding="utf-8",
+    )
 
 
 def setting_value(key: str) -> str:
-    pattern = re.compile(rf"^{re.escape(key)}\s*=\s*(.+)$", re.MULTILINE)
-    match = pattern.search(read_settings_text())
-    if match is None:
+    value = optional_setting_value(key)
+    if value is None:
         raise KeyError(f"missing setting: {key}")
-    return match.group(1).strip()
+    return value
 
 
 def set_setting(key: str, value: str) -> None:
