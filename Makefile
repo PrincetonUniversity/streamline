@@ -1,5 +1,7 @@
 include settings.mk
 
+COMPILER_CHOICE ?= g++
+
 ifeq ($(FLUX_SOLVER),hllc)
 FLUX_SOLVER_DEF := 0
 else ifeq ($(FLUX_SOLVER),llf)
@@ -8,11 +10,27 @@ else
 $(error FLUX_SOLVER must be one of: hllc, llf)
 endif
 
+ifeq ($(COMPILER_CHOICE),g++)
+COMPILER_BASE_FLAGS := -O3 -std=c++20
+else ifeq ($(COMPILER_CHOICE),g++-simd)
+COMPILER_BASE_FLAGS := -O3 -std=c++20 -fopenmp-simd -fwhole-program -flto -ffast-math -march=native -fprefetch-loop-arrays
+else ifeq ($(COMPILER_CHOICE),icpx)
+COMPILER_BASE_FLAGS := -O3 -std=c++20 -ipo -xhost -qopenmp-simd -Wno-tautological-constant-compare -Wno-array-bounds
+else ifeq ($(COMPILER_CHOICE),clang++)
+COMPILER_BASE_FLAGS := -O3 -std=c++20 -flto
+else ifeq ($(COMPILER_CHOICE),clang++-simd)
+COMPILER_BASE_FLAGS := -O3 -std=c++20 -flto -fopenmp-simd
+else ifeq ($(COMPILER_CHOICE),clang++-apple)
+COMPILER_BASE_FLAGS := -O3 -std=c++20
+else
+$(error COMPILER_CHOICE must be one of: g++, g++-simd, icpx, clang++, clang++-simd, clang++-apple)
+endif
+
 # General compiler specifications
 
-CXX := mpicxx
+CXX = mpicxx
 CPPFLAGS :=
-CXXFLAGS := -O3 -std=c++20 -Wconversion -Werror
+CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
 LDFLAGS :=
 HDF5_SHOW := $(shell h5c++ -show)
 HDF5_LDLIBS := $(wordlist 2,$(words $(HDF5_SHOW)),$(HDF5_SHOW))
