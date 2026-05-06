@@ -6,6 +6,11 @@ FLUX_SOLVER = hllc
 STREAM_DIM = 1
 STREAM_GPU = 0
 
+X1MIN = 0.0
+X1MAX = 1.0
+IX1_BC = periodic
+OX1_BC = periodic
+
 SIM_NX1 = 128
 SIM_NX2 = 1
 SIM_NX3 = 1

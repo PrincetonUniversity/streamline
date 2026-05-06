@@ -97,23 +97,87 @@ constexpr int VelocityIndex(const int dir) { return dir + 1; }
 }  // namespace hydro_index
 
 enum class BoundaryType : std::uint8_t { periodic = 0, outflow = 1, reflecting = 2 };
+
+#ifndef DOMAIN_X1_MIN
+#define DOMAIN_X1_MIN 0.0
+#endif
+#ifndef DOMAIN_X1_MAX
+#define DOMAIN_X1_MAX 1.0
+#endif
+#ifndef DOMAIN_X2_MIN
+#define DOMAIN_X2_MIN 0.0
+#endif
+#ifndef DOMAIN_X2_MAX
+#define DOMAIN_X2_MAX 1.0
+#endif
+#ifndef DOMAIN_X3_MIN
+#define DOMAIN_X3_MIN 0.0
+#endif
+#ifndef DOMAIN_X3_MAX
+#define DOMAIN_X3_MAX 1.0
+#endif
+
+#ifndef BOUNDARY_X1_LOWER
+#define BOUNDARY_X1_LOWER 1
+#endif
+#ifndef BOUNDARY_X1_UPPER
+#define BOUNDARY_X1_UPPER 1
+#endif
+#ifndef BOUNDARY_X2_LOWER
+#define BOUNDARY_X2_LOWER 1
+#endif
+#ifndef BOUNDARY_X2_UPPER
+#define BOUNDARY_X2_UPPER 1
+#endif
+#ifndef BOUNDARY_X3_LOWER
+#define BOUNDARY_X3_LOWER 1
+#endif
+#ifndef BOUNDARY_X3_UPPER
+#define BOUNDARY_X3_UPPER 1
+#endif
+
+constexpr bool ValidBoundaryCode(const int code) { return code >= 0 && code <= 2; }
+
+constexpr BoundaryType BoundaryFromCode(const int code) {
+  return (code == 0) ? BoundaryType::periodic
+                     : ((code == 1) ? BoundaryType::outflow : BoundaryType::reflecting);
+}
+
+static_assert(ValidBoundaryCode(BOUNDARY_X1_LOWER), "BOUNDARY_X1_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X1_UPPER), "BOUNDARY_X1_UPPER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X2_LOWER), "BOUNDARY_X2_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X2_UPPER), "BOUNDARY_X2_UPPER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X3_LOWER), "BOUNDARY_X3_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X3_UPPER), "BOUNDARY_X3_UPPER must be 0, 1, or 2");
+
+namespace domain {
+constexpr Real x1min = static_cast<Real>(DOMAIN_X1_MIN);
+constexpr Real x1max = static_cast<Real>(DOMAIN_X1_MAX);
+constexpr Real x2min = static_cast<Real>(DOMAIN_X2_MIN);
+constexpr Real x2max = static_cast<Real>(DOMAIN_X2_MAX);
+constexpr Real x3min = static_cast<Real>(DOMAIN_X3_MIN);
+constexpr Real x3max = static_cast<Real>(DOMAIN_X3_MAX);
+}  // namespace domain
+
 struct BoundaryConfig {
-  std::array<BoundaryType, 3> lower{
-      BoundaryType::outflow, BoundaryType::outflow, BoundaryType::outflow};
-  std::array<BoundaryType, 3> upper{
-      BoundaryType::outflow, BoundaryType::outflow, BoundaryType::outflow};
+  std::array<BoundaryType, 3> lower{BoundaryFromCode(BOUNDARY_X1_LOWER),
+                                    BoundaryFromCode(BOUNDARY_X2_LOWER),
+                                    BoundaryFromCode(BOUNDARY_X3_LOWER)};
+  std::array<BoundaryType, 3> upper{BoundaryFromCode(BOUNDARY_X1_UPPER),
+                                    BoundaryFromCode(BOUNDARY_X2_UPPER),
+                                    BoundaryFromCode(BOUNDARY_X3_UPPER)};
 };
 
 struct SimulationConfig {
   int nx1 = sim::default_nx1;
   int nx2 = sim::default_nx2;
   int nx3 = sim::default_nx3;
-  Real x1min = static_cast<Real>(0.0);
-  Real x1max = static_cast<Real>(1.0);
-  Real x2min = static_cast<Real>(0.0);
-  Real x2max = static_cast<Real>(1.0);
-  Real x3min = static_cast<Real>(0.0);
-  Real x3max = static_cast<Real>(1.0);
+  Real x1min = domain::x1min;
+  Real x1max = domain::x1max;
+  Real x2min = domain::x2min;
+  Real x2max = domain::x2max;
+  Real x3min = domain::x3min;
+  Real x3max = domain::x3max;
   Real cfl = static_cast<Real>(0.4);
   Real final_time = static_cast<Real>(0.05);
   int max_steps = -1;
