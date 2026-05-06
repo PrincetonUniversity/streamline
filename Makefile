@@ -14,6 +14,8 @@ endif
 
 include $(SETUP_FILE)
 
+EXTRA_DEFS ?=
+
 ifndef COMPILER_CHOICE
 CXX_VERSION_TEXT := $(shell c++ --version 2>&1 | tr '[:upper:]' '[:lower:]')
 
@@ -83,7 +85,7 @@ OBJ_FILES := $(addprefix $(OBJ_DIR),$(notdir $(SRC_FILES:.cpp=.o)))
 SRC_PREFIX := src/
 SRC_DIRS := $(dir $(SRC_FILES))
 VPATH := $(SRC_DIRS)
-DEFS := -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
+DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DSTREAM_FLUX=$(FLUX_SOLVER_DEF) \
         -DSIM_NX1=$(SIM_NX1) -DSIM_NX2=$(SIM_NX2) -DSIM_NX3=$(SIM_NX3) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
