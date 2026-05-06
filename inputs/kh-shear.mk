@@ -12,6 +12,7 @@ X1MIN = -0.5
 X1MAX = 0.5
 X2MIN = -0.5
 X2MAX = 0.5
+TEND = 5.0
 IX1_BC = periodic
 OX1_BC = periodic
 IX2_BC = reflecting

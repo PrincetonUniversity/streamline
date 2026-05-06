@@ -10,6 +10,7 @@ X1MIN = 0.0
 X1MAX = 1.0
 X2MIN = 0.0
 X2MAX = 1.0
+TEND = 0.05
 IX1_BC = periodic
 OX1_BC = periodic
 IX2_BC = periodic
