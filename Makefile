@@ -1,6 +1,26 @@
 include settings.mk
 
-COMPILER_CHOICE ?= g++
+ifndef COMPILER_CHOICE
+CXX_VERSION_TEXT := $(shell c++ --version 2>&1 | tr '[:upper:]' '[:lower:]')
+
+ifneq ($(findstring apple clang,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := clang++-apple
+else ifneq ($(findstring intel,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := icpx
+else ifneq ($(findstring oneapi,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := icpx
+else ifneq ($(findstring icpx,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := icpx
+else ifneq ($(findstring clang,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := clang++
+else ifneq ($(findstring g++,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := g++
+else ifneq ($(findstring gcc,$(CXX_VERSION_TEXT)),)
+COMPILER_CHOICE := g++
+else
+COMPILER_CHOICE := g++
+endif
+endif
 
 ifeq ($(FLUX_SOLVER),hllc)
 FLUX_SOLVER_DEF := 0
