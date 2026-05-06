@@ -15,6 +15,23 @@ endif
 include $(SETUP_FILE)
 
 EXTRA_DEFS ?=
+X1MIN ?= 0.0
+X1MAX ?= 1.0
+X2MIN ?= 0.0
+X2MAX ?= 1.0
+X3MIN ?= 0.0
+X3MAX ?= 1.0
+
+IX1_BC ?= outflow
+OX1_BC ?= outflow
+IX2_BC ?= outflow
+OX2_BC ?= outflow
+IX3_BC ?= outflow
+OX3_BC ?= outflow
+
+define boundary_code
+$(if $(filter periodic,$(1)),0,$(if $(filter outflow,$(1)),1,$(if $(filter reflecting,$(1)),2,$(error boundary must be one of: periodic, outflow, reflecting (got '$(1)')))))
+endef
 
 ifndef COMPILER_CHOICE
 CXX_VERSION_TEXT := $(shell c++ --version 2>&1 | tr '[:upper:]' '[:lower:]')
@@ -88,6 +105,15 @@ VPATH := $(SRC_DIRS)
 DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DSTREAM_FLUX=$(FLUX_SOLVER_DEF) \
         -DSIM_NX1=$(SIM_NX1) -DSIM_NX2=$(SIM_NX2) -DSIM_NX3=$(SIM_NX3) \
+        -DDOMAIN_X1_MIN=$(X1MIN) -DDOMAIN_X1_MAX=$(X1MAX) \
+        -DDOMAIN_X2_MIN=$(X2MIN) -DDOMAIN_X2_MAX=$(X2MAX) \
+        -DDOMAIN_X3_MIN=$(X3MIN) -DDOMAIN_X3_MAX=$(X3MAX) \
+        -DBOUNDARY_X1_LOWER=$(call boundary_code,$(IX1_BC)) \
+        -DBOUNDARY_X1_UPPER=$(call boundary_code,$(OX1_BC)) \
+        -DBOUNDARY_X2_LOWER=$(call boundary_code,$(IX2_BC)) \
+        -DBOUNDARY_X2_UPPER=$(call boundary_code,$(OX2_BC)) \
+        -DBOUNDARY_X3_LOWER=$(call boundary_code,$(IX3_BC)) \
+        -DBOUNDARY_X3_UPPER=$(call boundary_code,$(OX3_BC)) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
 
 # Generally useful targets

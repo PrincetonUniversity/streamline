@@ -1,16 +1,21 @@
 # Settings for streamline parameters
 #
 # Athena++ analog: inputs/hydro/athinput.kh-slip
-# Runtime flags still needed for a closer match:
-#   --x1-boundary periodic --x2-boundary periodic
-# Domain extents are runtime-configured in streamline, not in this preset.
-
 PROBLEM_FILE = kelvin_helmholtz.cpp
 FLUX_SOLVER = hllc
 EXTRA_DEFS += -DGAMMA=1.4
 
 STREAM_DIM = 2
 STREAM_GPU = 0
+
+X1MIN = -1.0
+X1MAX = 1.0
+X2MIN = -0.5
+X2MAX = 0.5
+IX1_BC = periodic
+OX1_BC = periodic
+IX2_BC = periodic
+OX2_BC = periodic
 
 SIM_NX1 = 256
 SIM_NX2 = 128
