@@ -1,4 +1,18 @@
-include settings.mk
+SETUP ?= settings.mk
+
+ifeq ($(SETUP),settings.mk)
+SETUP_FILE := settings.mk
+else ifneq ($(wildcard $(SETUP)),)
+SETUP_FILE := $(SETUP)
+else ifneq ($(wildcard inputs/$(SETUP)),)
+SETUP_FILE := inputs/$(SETUP)
+else ifneq ($(wildcard inputs/$(SETUP).mk)),)
+SETUP_FILE := inputs/$(SETUP).mk
+else
+$(error SETUP must name settings.mk, an existing .mk file, or an input preset under inputs/)
+endif
+
+include $(SETUP_FILE)
 
 ifndef COMPILER_CHOICE
 CXX_VERSION_TEXT := $(shell c++ --version 2>&1 | tr '[:upper:]' '[:lower:]')
