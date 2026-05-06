@@ -116,6 +116,9 @@ enum class BoundaryType : std::uint8_t { periodic = 0, outflow = 1, reflecting =
 #ifndef DOMAIN_X3_MAX
 #define DOMAIN_X3_MAX 1.0
 #endif
+#ifndef SIM_TEND
+#define SIM_TEND 0.05
+#endif
 
 #ifndef BOUNDARY_X1_LOWER
 #define BOUNDARY_X1_LOWER 1
@@ -157,6 +160,7 @@ constexpr Real x2min = static_cast<Real>(DOMAIN_X2_MIN);
 constexpr Real x2max = static_cast<Real>(DOMAIN_X2_MAX);
 constexpr Real x3min = static_cast<Real>(DOMAIN_X3_MIN);
 constexpr Real x3max = static_cast<Real>(DOMAIN_X3_MAX);
+constexpr Real tend = static_cast<Real>(SIM_TEND);
 }  // namespace domain
 
 struct BoundaryConfig {
@@ -179,7 +183,7 @@ struct SimulationConfig {
   Real x3min = domain::x3min;
   Real x3max = domain::x3max;
   Real cfl = static_cast<Real>(0.4);
-  Real final_time = static_cast<Real>(0.05);
+  Real final_time = domain::tend;
   int max_steps = -1;
   int output_interval = 16;
   std::string output_prefix = "streamline";
