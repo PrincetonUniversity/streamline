@@ -18,6 +18,7 @@ class ParallelContext {
   void Barrier() const;
   Real Min(Real value) const;
   Real Max(Real value) const;
+  double WallTime() const;
 
  private:
   bool owns_mpi_ = false;

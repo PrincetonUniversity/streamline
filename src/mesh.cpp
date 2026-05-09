@@ -53,6 +53,8 @@ Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
 
 void Mesh::Run() {
   WriteOutput();
+  parallel_->Barrier();
+  const double start_time = parallel_->WallTime();
   bool wrote_output_after_advance = false;
   while ((config_.max_steps < 0) || (step_ < config_.max_steps)
           && (time_ < config_.final_time)
@@ -79,6 +81,19 @@ void Mesh::Run() {
   }
   if (step_ > 0 && !wrote_output_after_advance) {
     WriteOutput();
+  }
+  parallel_->Barrier();
+  const double elapsed = parallel_->WallTime() - start_time;
+  if (parallel_->is_root() && elapsed > 0.0) {
+    const double active_cells =
+        static_cast<double>(config_.nx1) * static_cast<double>(config_.nx2) *
+        static_cast<double>(config_.nx3);
+    const double zone_cycles = active_cells * static_cast<double>(step_);
+    const double zone_cycles_per_second = zone_cycles / elapsed;
+    const double zone_cycles_per_second_per_rank =
+        zone_cycles_per_second / static_cast<double>(parallel_->size());
+    std::cout << "zone-cycles/s: " << zone_cycles_per_second
+              << ", zone-cycles/s/rank: " << zone_cycles_per_second_per_rank << '\n';
   }
 }
 
