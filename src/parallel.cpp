@@ -32,3 +32,5 @@ Real ParallelContext::Max(const Real value) const {
   MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
   return global;
 }
+
+double ParallelContext::WallTime() const { return MPI_Wtime(); }
