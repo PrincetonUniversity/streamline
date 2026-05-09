@@ -6,7 +6,7 @@ else ifneq ($(wildcard $(SETUP)),)
 SETUP_FILE := $(SETUP)
 else ifneq ($(wildcard inputs/$(SETUP)),)
 SETUP_FILE := inputs/$(SETUP)
-else ifneq ($(wildcard inputs/$(SETUP).mk)),)
+else ifneq ($(wildcard inputs/$(SETUP).mk),)
 SETUP_FILE := inputs/$(SETUP).mk
 else
 $(error SETUP must name settings.mk, an existing .mk file, or an input preset under inputs/)
