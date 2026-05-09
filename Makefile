@@ -1,4 +1,5 @@
 SETUP ?= settings.mk
+PYTHON ?= python3
 
 ifeq ($(SETUP),settings.mk)
 SETUP_FILE := settings.mk
@@ -120,7 +121,7 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression
+.PHONY : all dirs clean test regression pybind
 
 all : dirs $(EXECUTABLE)
 
@@ -152,7 +153,10 @@ test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
 
 regression :
-	python3 tests/regression/run_tests.py
+	$(PYTHON) tests/regression/run_tests.py
+
+pybind :
+	$(PYTHON) tools/build_pybind_module.py
 
 clean :
 	rm -rf $(OBJ_DIR)*

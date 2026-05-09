@@ -67,8 +67,8 @@ HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& cons
  * @param dir Coordinate direction normal to the face.
  * @return Interface flux predicted by the HLLC solver.
  */
-HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_primitive,
-                    const int dir) {
+[[maybe_unused]] HydroState HllcFlux(const HydroState& left_primitive,
+                                     const HydroState& right_primitive, const int dir) {
   const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
   const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
   const HydroState flux_left = FluxFromPrimitive(left_primitive, left_conserved, dir);
@@ -150,8 +150,8 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
  * @param dir Coordinate direction normal to the face.
  * @return Interface flux predicted by the LLF solver.
  */
-HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_primitive,
-                   const int dir) {
+[[maybe_unused]] HydroState LlfFlux(const HydroState& left_primitive,
+                                    const HydroState& right_primitive, const int dir) {
   const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
   const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
   const HydroState flux_left = FluxFromPrimitive(left_primitive, left_conserved, dir);
@@ -174,21 +174,6 @@ HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_pri
                                (right_conserved[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]));
   }
   return flux;
-}
-
-/**
- * @brief Dispatch to the compile-time-selected Riemann solver.
- * @param left Left reconstructed primitive state.
- * @param right Right reconstructed primitive state.
- * @param dir Coordinate direction normal to the face.
- * @return Interface flux for the selected solver.
- */
-HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const int dir) {
-  if constexpr (flux::solver == flux::hllc) {
-    return HllcFlux(left, right, dir);
-  } else {
-    return LlfFlux(left, right, dir);
-  }
 }
 
 /**
@@ -234,7 +219,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k, j, i_face, &left, &right);
-          write_flux(k, j, i_face, InterfaceFlux(left, right, dir));
+          write_flux(k, j, i_face, hydro::InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -248,7 +233,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k, j_face, i, &left, &right);
-          write_flux(k, j_face, i, InterfaceFlux(left, right, dir));
+          write_flux(k, j_face, i, hydro::InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -262,7 +247,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
           HydroState left{};
           HydroState right{};
           hydro::ReconstructFaces(primitive_const, dir, k_face, j, i, &left, &right);
-          write_flux(k_face, j, i, InterfaceFlux(left, right, dir));
+          write_flux(k_face, j, i, hydro::InterfaceFlux(left, right, dir));
         }
       }
     }
@@ -324,6 +309,15 @@ const char* FluxName() {
     return "hllc";
   } else {
     return "llf";
+  }
+}
+
+/** @brief Dispatch to the compile-time-selected Riemann solver. */
+HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const int dir) {
+  if constexpr (flux::solver == flux::hllc) {
+    return HllcFlux(left, right, dir);
+  } else {
+    return LlfFlux(left, right, dir);
   }
 }
 
@@ -419,7 +413,7 @@ void ComputeFluxX1(const ConstStateView& conserved, StateView flux) {
  */
 void ComputeFluxX2(const ConstStateView& conserved, StateView flux) {
   if constexpr (sim::ndim < 2) {
-    flux = flux;
+    (void)flux;
     return;
   }
   ComputeFluxDirection(conserved, 1, [&](const int k, const int j_face, const int i,
@@ -437,7 +431,7 @@ void ComputeFluxX2(const ConstStateView& conserved, StateView flux) {
  */
 void ComputeFluxX3(const ConstStateView& conserved, StateView flux) {
   if constexpr (sim::ndim < 3) {
-    flux = flux;
+    (void)flux;
     return;
   }
   ComputeFluxDirection(conserved, 2, [&](const int k_face, const int j, const int i,

@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+
+import numpy as np
+
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+BUILD_SCRIPT = REPO_ROOT / "tools" / "build_pybind_module.py"
+BUILD_DIR = REPO_ROOT / "build" / "pybind11"
+
+
+def load_extension():
+    module_path = next(BUILD_DIR.glob("_streamline_hydro*.so"), None)
+    if module_path is None:
+        subprocess.run([sys.executable, str(BUILD_SCRIPT)], cwd=REPO_ROOT, check=True)
+        module_path = next(BUILD_DIR.glob("_streamline_hydro*.so"), None)
+    if module_path is None:
+        raise FileNotFoundError("pybind11 module was not built")
+
+    spec = importlib.util.spec_from_file_location("_streamline_hydro", module_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"failed to load extension from {module_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+hydro = load_extension()
+
+
+class StreamlineHydroBindingsTest(unittest.TestCase):
+    def make_primitive_state(self) -> list[float]:
+        state = [0.0] * hydro.nvar
+        state[hydro.hydro_index["idn"]] = 1.0
+        state[hydro.hydro_index["iv1"]] = 0.25
+        if hydro.ndim >= 2:
+            state[hydro.hydro_index["iv2"]] = -0.1
+        if hydro.ndim >= 3:
+            state[hydro.hydro_index["iv3"]] = 0.05
+        state[hydro.hydro_index["ien"]] = 1.5
+        return state
+
+    def make_state_array(self) -> np.ndarray:
+        shape = (hydro.nvar, hydro.total_nx3, hydro.total_nx2, hydro.total_nx1)
+        array = np.zeros(shape, dtype=np.float64)
+        array[hydro.hydro_index["idn"], ...] = 1.0
+        array[hydro.hydro_index["ien"], ...] = 1.0
+        return array
+
+    def test_metadata_is_exposed(self) -> None:
+        metadata = hydro.metadata()
+        self.assertEqual(metadata["ndim"], hydro.ndim)
+        self.assertEqual(metadata["nvar"], hydro.nvar)
+        self.assertEqual(metadata["flux_name"], hydro.flux_name())
+
+    def test_state_conversion_round_trip(self) -> None:
+        primitive = self.make_primitive_state()
+        conserved = hydro.primitive_to_conserved(primitive)
+        recovered = hydro.conserved_to_primitive(conserved)
+        np.testing.assert_allclose(recovered, primitive, rtol=0.0, atol=1.0e-9)
+
+    def test_pressure_from_conserved(self) -> None:
+        primitive = self.make_primitive_state()
+        conserved = hydro.primitive_to_conserved(primitive)
+        self.assertAlmostEqual(
+            hydro.pressure_from_conserved(conserved),
+            primitive[hydro.hydro_index["ien"]],
+            places=10,
+        )
+
+    def test_interface_flux_is_finite(self) -> None:
+        left = self.make_primitive_state()
+        right = self.make_primitive_state()
+        flux = hydro.interface_flux(left, right, 0)
+        self.assertEqual(len(flux), hydro.nvar)
+        self.assertTrue(np.all(np.isfinite(np.asarray(flux, dtype=float))))
+
+    def test_reconstruct_face_preserves_constant_state(self) -> None:
+        primitive = self.make_state_array()
+        primitive[hydro.hydro_index["iv1"], ...] = 0.2
+        left, right = hydro.reconstruct_face(
+            primitive,
+            0,
+            hydro.nghost if hydro.ndim >= 3 else 0,
+            hydro.nghost if hydro.ndim >= 2 else 0,
+            hydro.nghost + 1,
+        )
+        np.testing.assert_allclose(left, right, rtol=0.0, atol=1.0e-12)
+
+    def test_estimate_dt_is_positive(self) -> None:
+        conserved = self.make_state_array()
+        dt = hydro.estimate_dt(conserved, [0.1, 0.1, 0.1])
+        self.assertGreater(dt, 0.0)
+
+    def test_array_round_trip(self) -> None:
+        array = np.arange(
+            hydro.nvar * hydro.total_nx3 * hydro.total_nx2 * hydro.total_nx1,
+            dtype=np.float64,
+        ).reshape((hydro.nvar, hydro.total_nx3, hydro.total_nx2, hydro.total_nx1))
+        array_view = hydro.numpy_to_array_view_4(array)
+        self.assertEqual(
+            array_view.shape,
+            (hydro.nvar, hydro.total_nx3, hydro.total_nx2, hydro.total_nx1),
+        )
+        copy_a = hydro.state_array_to_numpy(array_view)
+        copy_b = hydro.array_view_to_numpy_copy(array_view)
+        np.testing.assert_array_equal(copy_a, array)
+        np.testing.assert_array_equal(copy_b, array)
+
+    def test_arbitrary_rank4_extents_round_trip(self) -> None:
+        array = np.arange(2 * 3 * 4 * 5, dtype=np.float64).reshape((2, 3, 4, 5))
+        array_view = hydro.numpy_to_array_view_4(array)
+        copy = array_view.to_numpy()
+        self.assertEqual(array_view.shape, (2, 3, 4, 5))
+        np.testing.assert_array_equal(copy, array)
+
+    def test_array_validation_rejects_non_contiguous(self) -> None:
+        array = self.make_state_array()[..., ::-1]
+        with self.assertRaises(ValueError):
+            hydro.numpy_to_array_view_4(array)
+
+    def test_array_validation_rejects_wrong_rank(self) -> None:
+        with self.assertRaises(ValueError):
+            hydro.numpy_to_array_view_4(np.zeros((hydro.nvar, hydro.total_nx1), dtype=np.float64))
+
+
+if __name__ == "__main__":
+    unittest.main()

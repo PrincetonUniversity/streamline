@@ -9,14 +9,14 @@ This directory mirrors the Athena++ regression-test layout:
 From the repository root, run:
 
 ```bash
-python3 tests/regression/run_tests.py
+python tests/regression/run_tests.py
 ```
 
 Or run selected suites / tests:
 
 ```bash
-python3 tests/regression/run_tests.py hydro
-python3 tests/regression/run_tests.py pgen/presets
+python tests/regression/run_tests.py hydro
+python tests/regression/run_tests.py pgen/presets
 make regression
 ```
 
