@@ -1,5 +1,11 @@
+/**
+ * @file parallel.cpp
+ * @brief MPI runtime wrapper implementation.
+ */
+
 #include "parallel.hpp"
 
+/** @brief Initialize MPI on demand and cache rank metadata. */
 ParallelContext::ParallelContext(int* argc, char*** argv) {
   int initialized = 0;
   MPI_Initialized(&initialized);
@@ -11,6 +17,7 @@ ParallelContext::ParallelContext(int* argc, char*** argv) {
   MPI_Comm_size(MPI_COMM_WORLD, &size_);
 }
 
+/** @brief Finalize MPI only when this context owns the initialization. */
 ParallelContext::~ParallelContext() {
   int finalized = 0;
   MPI_Finalized(&finalized);
@@ -19,18 +26,22 @@ ParallelContext::~ParallelContext() {
   }
 }
 
+/** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
 void ParallelContext::Barrier() const { MPI_Barrier(MPI_COMM_WORLD); }
 
+/** @brief Reduce one scalar value to the global minimum. */
 Real ParallelContext::Min(const Real value) const {
   Real global = value;
   MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
   return global;
 }
 
+/** @brief Reduce one scalar value to the global maximum. */
 Real ParallelContext::Max(const Real value) const {
   Real global = value;
   MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
   return global;
 }
 
+/** @brief Query the MPI wall-clock timer. */
 double ParallelContext::WallTime() const { return MPI_Wtime(); }

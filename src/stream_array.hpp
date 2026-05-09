@@ -1,3 +1,8 @@
+/**
+ * @file stream_array.hpp
+ * @brief Owning arrays and non-owning views for block-local state storage.
+ */
+
 #ifndef STREAM_ARRAY_HPP
 #define STREAM_ARRAY_HPP
 
@@ -8,20 +13,43 @@
 
 #include "stream_macros.hpp"
 
+/**
+ * @brief Non-owning strided multidimensional view with row-major storage.
+ * @tparam T Element type.
+ * @tparam Rank Number of logical dimensions.
+ */
 template <typename T, std::size_t Rank>
 class ArrayView {
  public:
+  /** @brief Type used to store logical extents. */
   using extent_type = std::array<int, Rank>;
+  /** @brief Type used to store row-major strides in elements. */
   using stride_type = std::array<std::size_t, Rank>;
 
+  /** @brief Construct an empty view. */
   ArrayView() = default;
+
+  /**
+   * @brief Construct a view from raw storage metadata.
+   * @param data Pointer to the first element of the underlying storage.
+   * @param extents Logical extents for each dimension.
+   * @param strides Row-major strides expressed in elements.
+   */
   ArrayView(T* data, const extent_type& extents, const stride_type& strides)
       : data_(data), extents_(extents), strides_(strides) {}
 
+  /** @brief Return the underlying data pointer. */
   T* data() const { return data_; }
+  /** @brief Return the logical extents for each dimension. */
   const extent_type& extents() const { return extents_; }
+  /** @brief Return the row-major strides for each dimension. */
   const stride_type& strides() const { return strides_; }
 
+  /**
+   * @brief Access one element by logical indices.
+   * @param indices One index per dimension.
+   * @return Reference to the selected element.
+   */
   template <typename... Indices>
   STREAM_HOST_DEVICE T& operator()(Indices... indices) const {
     static_assert(sizeof...(Indices) == Rank, "Rank mismatch in ArrayView::operator()");
@@ -34,22 +62,40 @@ class ArrayView {
   }
 
  private:
+  /** @brief Pointer to the underlying contiguous storage. */
   T* data_ = nullptr;
+  /** @brief Logical extent of each dimension. */
   extent_type extents_{};
+  /** @brief Row-major stride of each dimension in elements. */
   stride_type strides_{};
 };
 
+/**
+ * @brief Owning contiguous multidimensional array with row-major layout.
+ * @tparam T Element type.
+ * @tparam Rank Number of logical dimensions.
+ */
 template <typename T, std::size_t Rank>
 class StreamArray {
  public:
+  /** @brief Type used to store logical extents. */
   using extent_type = std::array<int, Rank>;
+  /** @brief Type used to store row-major strides in elements. */
   using stride_type = std::array<std::size_t, Rank>;
 
+  /** @brief Construct an empty array. */
   StreamArray() = default;
 
+  /**
+   * @brief Construct an array and allocate storage for the requested extents.
+   * @param extents Logical extents for each dimension.
+   */
   explicit StreamArray(const extent_type& extents) { Resize(extents); }
 
+  /** @brief Deep-copy constructor. */
   StreamArray(const StreamArray& other) { CopyFrom(other); }
+
+  /** @brief Deep-copy assignment operator. */
   StreamArray& operator=(const StreamArray& other) {
     if (this != &other) {
       CopyFrom(other);
@@ -57,7 +103,10 @@ class StreamArray {
     return *this;
   }
 
+  /** @brief Move constructor. */
   StreamArray(StreamArray&& other) noexcept { MoveFrom(std::move(other)); }
+
+  /** @brief Move assignment operator. */
   StreamArray& operator=(StreamArray&& other) noexcept {
     if (this != &other) {
       delete[] data_;
@@ -66,8 +115,15 @@ class StreamArray {
     return *this;
   }
 
+  /** @brief Release the owned storage. */
   ~StreamArray() { delete[] data_; }
 
+  /**
+   * @brief Resize the array and recompute strides.
+   * @param extents New logical extents for each dimension.
+   *
+   * Existing contents are discarded when the total element count changes.
+   */
   void Resize(const extent_type& extents) {
     std::size_t new_size = 1;
     for (const int extent : extents) {
@@ -90,33 +146,58 @@ class StreamArray {
     }
   }
 
+  /**
+   * @brief Access one mutable element by logical indices.
+   * @param indices One index per dimension.
+   * @return Reference to the selected element.
+   */
   template <typename... Indices>
   STREAM_HOST_DEVICE T& operator()(Indices... indices) {
     return View()(indices...);
   }
 
+  /**
+   * @brief Access one read-only element by logical indices.
+   * @param indices One index per dimension.
+   * @return Reference to the selected element.
+   */
   template <typename... Indices>
   STREAM_HOST_DEVICE const T& operator()(Indices... indices) const {
     return ConstView()(indices...);
   }
 
+  /**
+   * @brief Fill all elements with one value.
+   * @param value Value assigned to every element.
+   */
   void Fill(const T& value) {
     for (std::size_t i = 0; i < size_; ++i) {
       data_[i] = value;
     }
   }
 
+  /** @brief Return a mutable view over the entire array. */
   ArrayView<T, Rank> View() { return ArrayView<T, Rank>(data_, extents_, strides_); }
+
+  /** @brief Return a read-only view over the entire array. */
   ArrayView<const T, Rank> ConstView() const {
     return ArrayView<const T, Rank>(data_, extents_, strides_);
   }
 
+  /** @brief Return the logical extents for each dimension. */
   const extent_type& extents() const { return extents_; }
+  /** @brief Return the total number of stored elements. */
   std::size_t size() const { return size_; }
+  /** @brief Return a mutable pointer to the contiguous storage. */
   T* data() { return data_; }
+  /** @brief Return a read-only pointer to the contiguous storage. */
   const T* data() const { return data_; }
 
  private:
+  /**
+   * @brief Deep-copy another array's storage and metadata.
+   * @param other Source array.
+   */
   void CopyFrom(const StreamArray& other) {
     Resize(other.extents_);
     for (std::size_t i = 0; i < size_; ++i) {
@@ -124,6 +205,10 @@ class StreamArray {
     }
   }
 
+  /**
+   * @brief Steal another array's storage and metadata.
+   * @param other Source array that is left empty.
+   */
   void MoveFrom(StreamArray&& other) noexcept {
     data_ = other.data_;
     size_ = other.size_;
@@ -133,9 +218,13 @@ class StreamArray {
     other.size_ = 0;
   }
 
+  /** @brief Pointer to the owned contiguous storage. */
   T* data_ = nullptr;
+  /** @brief Total number of elements in the allocation. */
   std::size_t size_ = 0;
+  /** @brief Logical extent of each dimension. */
   extent_type extents_{};
+  /** @brief Row-major stride of each dimension in elements. */
   stride_type strides_{};
 };
 

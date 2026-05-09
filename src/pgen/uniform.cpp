@@ -1,9 +1,19 @@
+/**
+ * @file uniform.cpp
+ * @brief Uniform-flow initial conditions.
+ */
+
 #include "../problem.hpp"
 
 namespace problem {
 
+/** @brief Return the identifier for the uniform-flow problem. */
 const char* Name() { return "uniform"; }
 
+/**
+ * @brief Initialize a spatially uniform primitive state across the block.
+ * @param block Block whose active cells are initialized.
+ */
 void InitializeBlock(const SimulationConfig&, MeshBlock* block) {
   detail::InitializeCells(block, [&](const int, const int, const int, const Real, const Real,
                                      const Real, HydroState* primitive) {

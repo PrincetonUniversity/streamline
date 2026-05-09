@@ -1,3 +1,8 @@
+/**
+ * @file main.cpp
+ * @brief Command-line entry point, option parsing, and lightweight self-tests.
+ */
+
 #include <cmath>
 #include <cstdlib>
 #include <iostream>
@@ -11,10 +16,23 @@
 
 namespace {
 
+/**
+ * @brief Compare two scalars with an absolute tolerance.
+ * @param a First value.
+ * @param b Second value.
+ * @param tol Allowed absolute difference.
+ * @return `true` when the values differ by at most `tol`.
+ */
 bool NearlyEqual(const Real a, const Real b, const Real tol = static_cast<Real>(1.0e-10)) {
   return std::abs(a - b) <= tol;
 }
 
+/**
+ * @brief Parse a boundary-condition name accepted by the command line.
+ * @param name Boundary-condition string.
+ * @return Parsed boundary enum.
+ * @throws std::runtime_error if the name is unknown.
+ */
 BoundaryType ParseBoundary(const std::string& name) {
   if (name == "periodic") {
     return BoundaryType::periodic;
@@ -28,6 +46,11 @@ BoundaryType ParseBoundary(const std::string& name) {
   throw std::runtime_error("unknown boundary: " + name);
 }
 
+/**
+ * @brief Execute a small correctness smoke test suite.
+ * @param parallel MPI context used to coordinate diagnostics and collective operations.
+ * @return `true` when all self-tests pass.
+ */
 bool RunSelfTests(const ParallelContext& parallel) {
   bool passed = true;
 
@@ -73,6 +96,12 @@ bool RunSelfTests(const ParallelContext& parallel) {
 
 }  // namespace
 
+/**
+ * @brief Parse command-line options, optionally run self-tests, and execute the simulation.
+ * @param argc Command-line argument count.
+ * @param argv Command-line argument vector.
+ * @return Zero on success and nonzero on self-test failure.
+ */
 int main(int argc, char** argv) {
   ParallelContext parallel(&argc, &argv);
 

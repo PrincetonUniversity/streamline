@@ -1,3 +1,8 @@
+/**
+ * @file mesh.cpp
+ * @brief Block-structured mesh construction and timestep driver implementation.
+ */
+
 #include "mesh.hpp"
 
 #include <algorithm>
@@ -10,6 +15,11 @@
 
 namespace {
 
+/**
+ * @brief Compute global cell widths from the runtime configuration.
+ * @param config Simulation configuration.
+ * @return Cell spacing along each coordinate direction.
+ */
 std::array<Real, 3> ComputeDx(const SimulationConfig& config) {
   return {(config.x1max - config.x1min) / static_cast<Real>(config.nx1),
           (sim::ndim >= 2) ? (config.x2max - config.x2min) / static_cast<Real>(config.nx2)
@@ -20,6 +30,7 @@ std::array<Real, 3> ComputeDx(const SimulationConfig& config) {
 
 }  // namespace
 
+/** @brief Allocate block-local state and work arrays. */
 MeshBlock::MeshBlock()
     : conserved({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
       stage({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
@@ -28,6 +39,11 @@ MeshBlock::MeshBlock()
              StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
              StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1})} {}
 
+/**
+ * @brief Construct the mesh decomposition and initialize locally owned blocks.
+ * @param config Global simulation configuration.
+ * @param parallel MPI context used for block ownership and collectives.
+ */
 Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
     : config_(config), parallel_(parallel) {
   if (config_.nx1 % block::nx1 != 0) {
@@ -51,6 +67,7 @@ Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
   InitializeBlocks();
 }
 
+/** @brief Run the simulation loop and emit periodic diagnostics and outputs. */
 void Mesh::Run() {
   WriteOutput();
   parallel_->Barrier();
@@ -97,6 +114,7 @@ void Mesh::Run() {
   }
 }
 
+/** @brief Advance all local blocks by one predictor-corrector timestep. */
 void Mesh::Advance() {
   boundary::ExchangeGhostZones(this);
   const Real dt = std::min(EstimateTimestep() * config_.cfl, config_.final_time - time_);
@@ -126,25 +144,36 @@ void Mesh::Advance() {
   ++step_;
 }
 
+/** @brief Write the current mesh state and advance the output counter. */
 void Mesh::WriteOutput() const {
   io::WriteMesh(*this, config_.output_prefix, output_index_);
   ++const_cast<Mesh*>(this)->output_index_;
 }
 
+/** @brief Return a read-only view of one local block's conserved storage. */
 ConstStateView Mesh::GetStateView(const std::size_t local_block_index) const {
   return local_blocks_.at(local_block_index).conserved.ConstView();
 }
 
+/** @brief Assign blocks to ranks using a static modulo mapping on global block id. */
 int Mesh::BlockOwner(const int gid) const { return gid % parallel_->size(); }
 
+/** @brief Return the owner rank of the block at one logical position. */
 int Mesh::RankOfBlock(const std::array<int, 3>& logical) const {
   return BlockOwner(GlobalIdOfBlock(logical));
 }
 
+/** @brief Flatten logical block coordinates into a unique global block id. */
 int Mesh::GlobalIdOfBlock(const std::array<int, 3>& logical) const {
   return logical[0] + block_counts_[0] * (logical[1] + block_counts_[1] * logical[2]);
 }
 
+/**
+ * @brief Look up the local block index for one global block id.
+ * @param gid Global block identifier.
+ * @param local_index Output local index on success.
+ * @return `true` when the block is owned by this rank.
+ */
 bool Mesh::LookupLocalBlock(const int gid, std::size_t* local_index) const {
   const auto it = gid_to_local_.find(gid);
   if (it == gid_to_local_.end()) {
@@ -154,6 +183,7 @@ bool Mesh::LookupLocalBlock(const int gid, std::size_t* local_index) const {
   return true;
 }
 
+/** @brief Create and initialize all mesh blocks owned by the calling rank. */
 void Mesh::InitializeBlocks() {
   const std::array<Real, 3> dx = ComputeDx(config_);
   for (int bk = 0; bk < block_counts_[2]; ++bk) {
@@ -184,6 +214,13 @@ void Mesh::InitializeBlocks() {
   }
 }
 
+/**
+ * @brief Advance one block by one flux-divergence update stage.
+ * @param block Block providing reusable face-flux storage.
+ * @param input Conserved state used to compute directional fluxes.
+ * @param dt Timestep size.
+ * @param output Output conserved state after the update.
+ */
 void Mesh::AdvanceBlock(MeshBlock* block, const ConstStateView& input, const Real dt,
                         StateView output) {
   hydro::ComputeFluxX1(input, block->fluxes[0].View());
@@ -203,6 +240,7 @@ void Mesh::AdvanceBlock(MeshBlock* block, const ConstStateView& input, const Rea
   hydro::UpdateConserved(input, flux_views, block->dx, dt, output);
 }
 
+/** @brief Estimate the globally stable timestep from all locally owned blocks. */
 Real Mesh::EstimateTimestep() const {
   Real local_dt = static_cast<Real>(1.0e30);
   for (const MeshBlock& block : local_blocks_) {

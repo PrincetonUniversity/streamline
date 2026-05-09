@@ -1,11 +1,22 @@
+/**
+ * @file linear_wave.cpp
+ * @brief Small-amplitude acoustic wave initial conditions.
+ */
+
 #include "../problem.hpp"
 
 #include <cmath>
 
 namespace problem {
 
+/** @brief Return the identifier for the linear-wave problem. */
 const char* Name() { return "linear_wave"; }
 
+/**
+ * @brief Initialize a sinusoidal acoustic perturbation along `x1`.
+ * @param config Global simulation configuration.
+ * @param block Block whose active cells are initialized.
+ */
 void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
   constexpr Real amplitude = static_cast<Real>(1.0e-4);
   constexpr Real two_pi = static_cast<Real>(6.2831853071795864769);

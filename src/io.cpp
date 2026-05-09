@@ -1,3 +1,8 @@
+/**
+ * @file io.cpp
+ * @brief Parallel HDF5 output implementation for mesh snapshots.
+ */
+
 #include "io.hpp"
 
 #include <array>
@@ -11,6 +16,12 @@
 
 namespace {
 
+/**
+ * @brief Write an integer scalar attribute to an HDF5 object.
+ * @param object HDF5 object handle.
+ * @param name Attribute name.
+ * @param value Integer value to store.
+ */
 void WriteScalarAttribute(hid_t object, const char* name, const int value) {
   const hid_t dataspace = H5Screate(H5S_SCALAR);
   const hid_t attribute =
@@ -20,6 +31,12 @@ void WriteScalarAttribute(hid_t object, const char* name, const int value) {
   H5Sclose(dataspace);
 }
 
+/**
+ * @brief Write a floating-point scalar attribute to an HDF5 object.
+ * @param object HDF5 object handle.
+ * @param name Attribute name.
+ * @param value Scalar value to store.
+ */
 void WriteScalarAttribute(hid_t object, const char* name, const Real value) {
   const hid_t dataspace = H5Screate(H5S_SCALAR);
   const hid_t attribute =
@@ -29,6 +46,12 @@ void WriteScalarAttribute(hid_t object, const char* name, const Real value) {
   H5Sclose(dataspace);
 }
 
+/**
+ * @brief Write a string scalar attribute to an HDF5 object.
+ * @param object HDF5 object handle.
+ * @param name Attribute name.
+ * @param value String value to store.
+ */
 void WriteStringAttribute(hid_t object, const char* name, const std::string& value) {
   const hid_t datatype = H5Tcopy(H5T_C_S1);
   H5Tset_size(datatype, value.size());
@@ -41,6 +64,11 @@ void WriteStringAttribute(hid_t object, const char* name, const std::string& val
   H5Tclose(datatype);
 }
 
+/**
+ * @brief Compute global cell widths from the mesh configuration.
+ * @param mesh Mesh providing domain bounds and global extents.
+ * @return Cell spacing along each coordinate direction.
+ */
 std::array<Real, 3> ComputeCellSpacing(const Mesh& mesh) {
   const SimulationConfig& config = mesh.config();
   return {(config.x1max - config.x1min) / static_cast<Real>(config.nx1),
@@ -50,6 +78,13 @@ std::array<Real, 3> ComputeCellSpacing(const Mesh& mesh) {
                            : static_cast<Real>(1.0)};
 }
 
+/**
+ * @brief Compute the physical lower corner of a logical block.
+ * @param mesh Mesh providing domain bounds.
+ * @param logical Logical block coordinates.
+ * @param dx Global cell spacing.
+ * @return Lower physical coordinates of the block.
+ */
 std::array<Real, 3> ComputeBlockLower(const Mesh& mesh, const std::array<int, 3>& logical,
                                       const std::array<Real, 3>& dx) {
   const SimulationConfig& config = mesh.config();
@@ -58,6 +93,12 @@ std::array<Real, 3> ComputeBlockLower(const Mesh& mesh, const std::array<int, 3>
           config.x3min + dx[2] * static_cast<Real>(logical[2] * ::block::nx3)};
 }
 
+/**
+ * @brief Compute the physical upper corner of a block from its lower corner.
+ * @param lower Block lower physical coordinates.
+ * @param dx Global cell spacing.
+ * @return Upper physical coordinates of the block.
+ */
 std::array<Real, 3> ComputeBlockUpper(const std::array<Real, 3>& lower,
                                       const std::array<Real, 3>& dx) {
   return {lower[0] + dx[0] * static_cast<Real>(::block::nx1),
@@ -65,6 +106,14 @@ std::array<Real, 3> ComputeBlockUpper(const std::array<Real, 3>& lower,
           lower[2] + dx[2] * static_cast<Real>(::block::nx3)};
 }
 
+/**
+ * @brief Attach logical-index and coordinate metadata to one block group.
+ * @param block_group HDF5 group representing the block.
+ * @param gid Global block identifier.
+ * @param logical Logical block coordinates.
+ * @param lower Lower physical coordinates.
+ * @param upper Upper physical coordinates.
+ */
 void WriteBlockMetadata(hid_t block_group, const int gid, const std::array<int, 3>& logical,
                         const std::array<Real, 3>& lower, const std::array<Real, 3>& upper) {
   WriteScalarAttribute(block_group, "gid", gid);
@@ -83,6 +132,12 @@ void WriteBlockMetadata(hid_t block_group, const int gid, const std::array<int, 
 
 namespace io {
 
+/**
+ * @brief Write a distributed mesh snapshot to an HDF5 file.
+ * @param mesh Mesh whose metadata and conserved states are written collectively.
+ * @param prefix Output filename prefix.
+ * @param output_index Output sequence number appended to the filename.
+ */
 void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_index) {
   char filename[256];
   std::snprintf(filename, sizeof(filename), "%s_out%04d.h5", prefix.c_str(), output_index);

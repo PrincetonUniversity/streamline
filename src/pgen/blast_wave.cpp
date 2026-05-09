@@ -1,9 +1,20 @@
+/**
+ * @file blast_wave.cpp
+ * @brief One-dimensional blast-wave tube initial conditions.
+ */
+
 #include "../problem.hpp"
 
 namespace problem {
 
+/** @brief Return the identifier for the blast-wave tube problem. */
 const char* Name() { return "blast_wave"; }
 
+/**
+ * @brief Initialize a three-state one-dimensional blast-wave tube.
+ * @param config Global simulation configuration.
+ * @param block Block whose active cells are initialized.
+ */
 void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
   const Real left_edge = config.x1min + static_cast<Real>(0.1) * (config.x1max - config.x1min);
   const Real right_edge = config.x1min + static_cast<Real>(0.9) * (config.x1max - config.x1min);

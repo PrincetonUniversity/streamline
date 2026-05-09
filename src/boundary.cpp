@@ -1,3 +1,8 @@
+/**
+ * @file boundary.cpp
+ * @brief Ghost-zone packing, physical boundary fill, and MPI exchange implementation.
+ */
+
 #include "boundary.hpp"
 
 #include <mpi.h>
@@ -10,17 +15,33 @@
 
 namespace {
 
+/** @brief Distinct MPI message tags for each block face orientation. */
 constexpr int kFaceTags[6] = {10, 11, 12, 13, 14, 15};
 
+/**
+ * @brief Metadata and buffers for one pending remote ghost-zone exchange.
+ */
 struct PendingExchange {
+  /** @brief Block whose ghost cells will be updated. */
   MeshBlock* block = nullptr;
+  /** @brief Destination face on the block. */
   Face face = static_cast<Face>(0);
+  /** @brief Packed active-zone data to send to the neighbor. */
   std::vector<Real> send_buffer;
+  /** @brief Receive buffer sized for one ghost-zone plane. */
   std::vector<Real> recv_buffer;
+  /** @brief Outstanding receive request handle. */
   MPI_Request recv_request = MPI_REQUEST_NULL;
+  /** @brief Outstanding send request handle. */
   MPI_Request send_request = MPI_REQUEST_NULL;
 };
 
+/**
+ * @brief Return the logical coordinates of the block adjacent to one face.
+ * @param logical Logical coordinates of the current block.
+ * @param face Face whose neighbor is requested.
+ * @return Neighbor logical coordinates before periodic wrapping.
+ */
 std::array<int, 3> NeighborLogical(const std::array<int, 3>& logical, const Face face) {
   std::array<int, 3> neighbor = logical;
   const int dim = FaceDimension(face);
@@ -28,12 +49,23 @@ std::array<int, 3> NeighborLogical(const std::array<int, 3>& logical, const Face
   return neighbor;
 }
 
+/**
+ * @brief Return the configured physical boundary type for one face.
+ * @param config Simulation configuration.
+ * @param face Boundary face of interest.
+ * @return Boundary condition configured for that face.
+ */
 BoundaryType BoundaryForFace(const SimulationConfig& config, const Face face) {
   const int dim = FaceDimension(face);
   return FaceIsUpper(face) ? config.boundaries.upper[ArrayIndex(dim)]
                            : config.boundaries.lower[ArrayIndex(dim)];
 }
 
+/**
+ * @brief Compute the number of ghost-zone cells stored on one face plane.
+ * @param face Face whose plane size is requested.
+ * @return Count of cell entries per state component.
+ */
 int FacePlaneSize(const Face face) {
   if (FaceDimension(face) == 0) {
     return sim::nghost * block::total_nx2 * block::total_nx3;
@@ -44,6 +76,12 @@ int FacePlaneSize(const Face face) {
   return sim::nghost * block::total_nx1 * block::total_nx2;
 }
 
+/**
+ * @brief Pack interior data adjacent to one face into a linear send buffer.
+ * @param block Source block.
+ * @param face Face whose adjacent active cells are packed.
+ * @param buffer Output linear buffer sized and filled in state-major order.
+ */
 void PackFace(const MeshBlock& block, const Face face, std::vector<Real>* buffer) {
   buffer->assign(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)), static_cast<Real>(0.0));
   std::size_t cursor = 0;
@@ -89,6 +127,12 @@ void PackFace(const MeshBlock& block, const Face face, std::vector<Real>* buffer
   }
 }
 
+/**
+ * @brief Unpack a linear receive buffer into one face's ghost zones.
+ * @param block Destination block.
+ * @param face Face whose ghost cells are updated.
+ * @param buffer Received linear data in the order produced by `PackFace`.
+ */
 void UnpackFace(MeshBlock* block, const Face face, const std::vector<Real>& buffer) {
   std::size_t cursor = 0;
   const int i_inner_begin = sim::nghost;
@@ -132,13 +176,16 @@ void UnpackFace(MeshBlock* block, const Face face, const std::vector<Real>& buff
 
 }  // namespace
 
+/** @brief Convert a face enum to its coordinate direction index. */
 int FaceDimension(const Face face) {
   const int value = static_cast<int>(face);
   return value / 2;
 }
 
+/** @brief Report whether a face lies on the upper side of its axis. */
 bool FaceIsUpper(const Face face) { return static_cast<int>(face) % 2 == 1; }
 
+/** @brief Return the opposing face on the same coordinate axis. */
 Face OppositeFace(const Face face) {
   return FaceIsUpper(face) ? static_cast<Face>(static_cast<int>(face) - 1)
                            : static_cast<Face>(static_cast<int>(face) + 1);
@@ -146,6 +193,12 @@ Face OppositeFace(const Face face) {
 
 namespace boundary {
 
+/**
+ * @brief Fill ghost zones on a physical domain boundary.
+ * @param block Block whose ghost cells are modified.
+ * @param face Exterior face being filled.
+ * @param type Physical boundary condition to apply.
+ */
 void FillPhysicalBoundary(MeshBlock* block, const Face face, const BoundaryType type) {
   const int dim = FaceDimension(face);
   const bool upper = FaceIsUpper(face);
@@ -200,12 +253,22 @@ void FillPhysicalBoundary(MeshBlock* block, const Face face, const BoundaryType 
   }
 }
 
+/**
+ * @brief Copy ghost-zone data from a neighbor block on the same rank.
+ * @param destination Block receiving ghost values.
+ * @param face Destination face to fill.
+ * @param source Neighbor block providing adjacent active-zone values.
+ */
 void CopyLocalNeighbor(MeshBlock* destination, const Face face, const MeshBlock& source) {
   std::vector<Real> buffer;
   PackFace(source, OppositeFace(face), &buffer);
   UnpackFace(destination, face, buffer);
 }
 
+/**
+ * @brief Exchange ghost-zone data for every local block in the mesh.
+ * @param mesh Mesh whose local blocks are synchronized across local and remote neighbors.
+ */
 void ExchangeGhostZones(Mesh* mesh) {
   std::vector<PendingExchange> pending;
   for (MeshBlock& block : mesh->local_blocks()) {

@@ -1,3 +1,8 @@
+/**
+ * @file hydro.cpp
+ * @brief Hydrodynamic reconstruction, Riemann solver, and update implementation.
+ */
+
 #include "hydro.hpp"
 
 #include <algorithm>
@@ -6,6 +11,12 @@
 
 namespace {
 
+/**
+ * @brief Apply the minmod limiter to two candidate slopes.
+ * @param a First slope estimate.
+ * @param b Second slope estimate.
+ * @return Limited slope with total-variation-diminishing behavior.
+ */
 STREAM_FORCEINLINE Real Minmod(const Real a, const Real b) {
   if (a * b <= static_cast<Real>(0.0)) {
     return static_cast<Real>(0.0);
@@ -13,12 +24,26 @@ STREAM_FORCEINLINE Real Minmod(const Real a, const Real b) {
   return (std::abs(a) < std::abs(b)) ? a : b;
 }
 
+/**
+ * @brief Compute the monotonized-central slope for one stencil.
+ * @param wm1 Primitive value one cell below the center.
+ * @param w0 Primitive value in the center cell.
+ * @param wp1 Primitive value one cell above the center.
+ * @return Limited slope used for piecewise-linear reconstruction.
+ */
 STREAM_FORCEINLINE Real McSlope(const Real wm1, const Real w0, const Real wp1) {
   return Minmod(static_cast<Real>(0.5) * (wp1 - wm1),
                 Minmod(static_cast<Real>(2.0) * (w0 - wm1),
                        static_cast<Real>(2.0) * (wp1 - w0)));
 }
 
+/**
+ * @brief Compute the physical flux from primitive and conserved variables.
+ * @param primitive Primitive state.
+ * @param conserved Conserved state corresponding to `primitive`.
+ * @param dir Coordinate direction normal to the face.
+ * @return Flux vector for the Euler equations in the selected direction.
+ */
 HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& conserved,
                              const int dir) {
   HydroState flux{};
@@ -35,6 +60,13 @@ HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& cons
   return flux;
 }
 
+/**
+ * @brief Evaluate the HLLC approximate Riemann flux at one face.
+ * @param left_primitive Left reconstructed primitive state.
+ * @param right_primitive Right reconstructed primitive state.
+ * @param dir Coordinate direction normal to the face.
+ * @return Interface flux predicted by the HLLC solver.
+ */
 HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_primitive,
                     const int dir) {
   const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
@@ -111,6 +143,13 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
   return flux;
 }
 
+/**
+ * @brief Evaluate the local Lax-Friedrichs flux at one face.
+ * @param left_primitive Left reconstructed primitive state.
+ * @param right_primitive Right reconstructed primitive state.
+ * @param dir Coordinate direction normal to the face.
+ * @return Interface flux predicted by the LLF solver.
+ */
 HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_primitive,
                    const int dir) {
   const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
@@ -137,6 +176,13 @@ HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_pri
   return flux;
 }
 
+/**
+ * @brief Dispatch to the compile-time-selected Riemann solver.
+ * @param left Left reconstructed primitive state.
+ * @param right Right reconstructed primitive state.
+ * @param dir Coordinate direction normal to the face.
+ * @return Interface flux for the selected solver.
+ */
 HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const int dir) {
   if constexpr (flux::solver == flux::hllc) {
     return HllcFlux(left, right, dir);
@@ -145,6 +191,13 @@ HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const 
   }
 }
 
+/**
+ * @brief Compute directional face fluxes using a supplied write callback.
+ * @tparam FluxWriter Callable receiving face indices and the computed flux state.
+ * @param conserved Conserved state view including ghost zones.
+ * @param dir Coordinate direction normal to the faces.
+ * @param write_flux Callback that stores each computed interface flux.
+ */
 template <typename FluxWriter>
 void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWriter write_flux) {
   StateArray primitive_buffer(
@@ -220,6 +273,7 @@ void ComputeFluxDirection(const ConstStateView& conserved, const int dir, FluxWr
 
 namespace hydro {
 
+/** @brief Convert primitive variables to conserved variables with floor enforcement. */
 HydroState PrimitiveToConserved(const HydroState& primitive) {
   HydroState conserved{};
   const Real density = std::max(primitive[ArrayIndex(hydro_index::idn)], sim::density_floor);
@@ -239,6 +293,7 @@ HydroState PrimitiveToConserved(const HydroState& primitive) {
   return conserved;
 }
 
+/** @brief Convert conserved variables to primitive variables with floor enforcement. */
 HydroState ConservedToPrimitive(const HydroState& conserved) {
   HydroState primitive{};
   const Real density = std::max(conserved[ArrayIndex(hydro_index::idn)], sim::density_floor);
@@ -258,10 +313,12 @@ HydroState ConservedToPrimitive(const HydroState& conserved) {
   return primitive;
 }
 
+/** @brief Recover primitive pressure from a conserved state. */
 Real PressureFromConserved(const HydroState& conserved) {
   return ConservedToPrimitive(conserved)[ArrayIndex(hydro_index::ien)];
 }
 
+/** @brief Return the compile-time-selected flux solver name. */
 const char* FluxName() {
   if constexpr (flux::solver == flux::hllc) {
     return "hllc";
@@ -270,6 +327,16 @@ const char* FluxName() {
   }
 }
 
+/**
+ * @brief Reconstruct left and right face states with the MC limiter.
+ * @param primitive Primitive-state view including ghost zones.
+ * @param dir Coordinate direction normal to the face.
+ * @param k Face or cell index along `x3`.
+ * @param j Face or cell index along `x2`.
+ * @param i_face Face or cell index along the normal direction.
+ * @param left Output left primitive state.
+ * @param right Output right primitive state.
+ */
 void ReconstructFaces(const ConstStateView& primitive, const int dir, const int k, const int j,
                       const int i_face, HydroState* left, HydroState* right) {
   for (int n = 0; n < sim::nvar; ++n) {
@@ -331,6 +398,11 @@ void ReconstructFaces(const ConstStateView& primitive, const int dir, const int 
       std::max((*right)[ArrayIndex(hydro_index::ien)], sim::pressure_floor);
 }
 
+/**
+ * @brief Compute fluxes on all `x1` faces of a block.
+ * @param conserved Conserved state including ghost zones.
+ * @param flux Output face-centered flux storage.
+ */
 void ComputeFluxX1(const ConstStateView& conserved, StateView flux) {
   ComputeFluxDirection(conserved, 0, [&](const int k, const int j, const int i_face,
                                          const HydroState& interface_flux) {
@@ -340,6 +412,11 @@ void ComputeFluxX1(const ConstStateView& conserved, StateView flux) {
   });
 }
 
+/**
+ * @brief Compute fluxes on all `x2` faces of a block.
+ * @param conserved Conserved state including ghost zones.
+ * @param flux Output face-centered flux storage.
+ */
 void ComputeFluxX2(const ConstStateView& conserved, StateView flux) {
   if constexpr (sim::ndim < 2) {
     flux = flux;
@@ -353,6 +430,11 @@ void ComputeFluxX2(const ConstStateView& conserved, StateView flux) {
   });
 }
 
+/**
+ * @brief Compute fluxes on all `x3` faces of a block.
+ * @param conserved Conserved state including ghost zones.
+ * @param flux Output face-centered flux storage.
+ */
 void ComputeFluxX3(const ConstStateView& conserved, StateView flux) {
   if constexpr (sim::ndim < 3) {
     flux = flux;
@@ -366,6 +448,14 @@ void ComputeFluxX3(const ConstStateView& conserved, StateView flux) {
   });
 }
 
+/**
+ * @brief Update active conserved zones by subtracting the flux divergence.
+ * @param conserved Input conserved state including ghost zones.
+ * @param fluxes Directional face flux views ordered as `x1`, `x2`, `x3`.
+ * @param dx Cell widths along each direction.
+ * @param dt Timestep size.
+ * @param updated Output storage for updated active zones.
+ */
 void UpdateConserved(const ConstStateView& conserved, const std::array<ConstStateView, 3>& fluxes,
                      const std::array<Real, 3>& dx, const Real dt, StateView updated) {
   const int k_begin = (sim::ndim >= 3) ? sim::nghost : 0;
@@ -395,6 +485,12 @@ void UpdateConserved(const ConstStateView& conserved, const std::array<ConstStat
   }
 }
 
+/**
+ * @brief Estimate the local CFL timestep over all active cells in one block.
+ * @param conserved Conserved state including ghost zones.
+ * @param dx Cell widths along each direction.
+ * @return Minimum stable timestep over the active zones.
+ */
 Real EstimateDt(const ConstStateView& conserved, const std::array<Real, 3>& dx) {
   const int k_begin = (sim::ndim >= 3) ? sim::nghost : 0;
   const int k_end = (sim::ndim >= 3) ? sim::nghost + block::nx3 : 1;

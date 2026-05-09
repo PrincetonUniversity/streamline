@@ -1,3 +1,8 @@
+/**
+ * @file parallel.hpp
+ * @brief MPI lifecycle and collective utility wrapper.
+ */
+
 #ifndef PARALLEL_HPP
 #define PARALLEL_HPP
 
@@ -5,24 +10,64 @@
 
 #include "decs.hpp"
 
+/**
+ * @brief Lightweight owner of the MPI runtime used by the solver.
+ *
+ * The context initializes MPI only if it was not already initialized by the caller.
+ */
 class ParallelContext {
  public:
+  /**
+   * @brief Construct the MPI context and discover rank information.
+   * @param argc Command-line argument count passed through to `MPI_Init` when needed.
+   * @param argv Command-line argument vector passed through to `MPI_Init` when needed.
+   */
   ParallelContext(int* argc, char*** argv);
+
+  /** @brief Finalize MPI if this object initialized it. */
   ~ParallelContext();
 
+  /** @brief Return the calling rank in `MPI_COMM_WORLD`. */
   int rank() const { return rank_; }
+
+  /** @brief Return the size of `MPI_COMM_WORLD`. */
   int size() const { return size_; }
+
+  /** @brief Report whether this rank is the designated root rank. */
   bool is_root() const { return rank_ == 0; }
+
+  /** @brief Return the communicator used throughout the code. */
   MPI_Comm comm() const { return MPI_COMM_WORLD; }
 
+  /** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
   void Barrier() const;
+
+  /**
+   * @brief Compute the global minimum of one scalar value.
+   * @param value Local value on the calling rank.
+   * @return Minimum over all ranks.
+   */
   Real Min(Real value) const;
+
+  /**
+   * @brief Compute the global maximum of one scalar value.
+   * @param value Local value on the calling rank.
+   * @return Maximum over all ranks.
+   */
   Real Max(Real value) const;
+
+  /**
+   * @brief Return the current MPI wall-clock time.
+   * @return Time in seconds from the MPI implementation timer.
+   */
   double WallTime() const;
 
  private:
+  /** @brief Whether this instance is responsible for calling `MPI_Finalize`. */
   bool owns_mpi_ = false;
+  /** @brief Cached rank in `MPI_COMM_WORLD`. */
   int rank_ = 0;
+  /** @brief Cached communicator size for `MPI_COMM_WORLD`. */
   int size_ = 1;
 };
 
