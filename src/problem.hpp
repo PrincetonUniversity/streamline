@@ -1,3 +1,8 @@
+/**
+ * @file problem.hpp
+ * @brief Problem-generator interface shared by all initial-condition implementations.
+ */
+
 #ifndef PROBLEM_HPP
 #define PROBLEM_HPP
 
@@ -7,14 +12,36 @@
 #include "hydro.hpp"
 #include "mesh.hpp"
 
+/**
+ * @brief Problem-generator interface selected by the linked problem source in `src/pgen/`.
+ */
 namespace problem {
 
+/**
+ * @brief Return the problem name used in diagnostics and output metadata.
+ * @return Short identifier for the active problem generator.
+ */
 const char* Name();
 
+/**
+ * @brief Initialize one mesh block with problem-specific conserved variables.
+ * @param config Global simulation configuration.
+ * @param block Block whose active zones will be initialized.
+ */
 void InitializeBlock(const SimulationConfig& config, MeshBlock* block);
 
+/**
+ * @brief Inline helpers shared by concrete problem generators.
+ */
 namespace detail {
 
+/**
+ * @brief Compute a cell-center coordinate for one logical index.
+ * @param block Block providing lower bounds and cell spacing.
+ * @param dir Coordinate direction.
+ * @param index Zone index including ghost-zone offsets.
+ * @return Physical coordinate at the cell center.
+ */
 inline Real Coordinate(const MeshBlock& block, const int dir, const int index) {
   const int active_index = index - sim::nghost;
   return block.lower[ArrayIndex(dir)] +
@@ -22,6 +49,10 @@ inline Real Coordinate(const MeshBlock& block, const int dir, const int index) {
              block.dx[ArrayIndex(dir)];
 }
 
+/**
+ * @brief Build a quiescent unit primitive state compatible with the active dimensionality.
+ * @return Primitive state with density and pressure equal to one.
+ */
 inline HydroState DefaultPrimitive() {
   HydroState primitive{};
   primitive[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
@@ -36,6 +67,12 @@ inline HydroState DefaultPrimitive() {
   return primitive;
 }
 
+/**
+ * @brief Initialize all active cells in a block from a primitive-state callback.
+ * @tparam Initializer Callable receiving `(i, j, k, x, y, z, primitive*)`.
+ * @param block Block whose active zones are initialized.
+ * @param initializer Callback that mutates the primitive state for one cell.
+ */
 template <typename Initializer>
 void InitializeCells(MeshBlock* block, Initializer&& initializer) {
   block->conserved.Fill(static_cast<Real>(0.0));

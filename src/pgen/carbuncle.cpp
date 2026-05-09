@@ -1,9 +1,20 @@
+/**
+ * @file carbuncle.cpp
+ * @brief Planar shock initial conditions with a seeded transverse perturbation.
+ */
+
 #include "../problem.hpp"
 
 namespace problem {
 
+/** @brief Return the identifier for the carbuncle instability test. */
 const char* Name() { return "carbuncle"; }
 
+/**
+ * @brief Initialize a strong shock aligned with `x1` and a small pressure perturbation.
+ * @param config Global simulation configuration.
+ * @param block Block whose active cells are initialized.
+ */
 void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
   const Real shock_position = config.x1min + static_cast<Real>(0.25) * (config.x1max - config.x1min);
   const Real y_mid = static_cast<Real>(0.5) * (config.x2min + config.x2max);
