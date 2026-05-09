@@ -63,10 +63,13 @@ meshtest.dat
 # genhtml test case description format produced by gendesc
 *.desc
 
-# compiled doxygen file
-doc/doxy*
+# compiled documentation
+docs/build
 
 # regression artifacts
 tests/regression/bin/
 tests/regression/obj/
 tests/regression/tmp/
+
+# Context files
+context.md
