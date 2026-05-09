@@ -56,6 +56,15 @@ Real PressureFromConserved(const HydroState& conserved);
 const char* FluxName();
 
 /**
+ * @brief Evaluate the compile-time-selected interface flux for one face.
+ * @param left Primitive state on the lower side of the face.
+ * @param right Primitive state on the upper side of the face.
+ * @param dir Coordinate direction normal to the face.
+ * @return Conserved-variable flux for the selected solver.
+ */
+HydroState InterfaceFlux(const HydroState& left, const HydroState& right, int dir);
+
+/**
  * @brief Reconstruct left and right primitive states at one face.
  * @param primitive Primitive-state view that includes ghost zones.
  * @param dir Coordinate direction normal to the face.

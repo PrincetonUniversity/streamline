@@ -7,5 +7,5 @@ dependencies = [
   "h5py",
   "numpy",
   "matplotlib",
+  "pybind11",
 ]
-

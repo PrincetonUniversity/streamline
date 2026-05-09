@@ -8,6 +8,7 @@ settings.mk
 # Object and binary directories
 obj/
 bin/
+build/pybind11/
 
 # Compiled object files
 *.slo
