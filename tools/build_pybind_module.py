@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PATH = REPO_ROOT / "settings.mk"
 BINDINGS_SOURCE = REPO_ROOT / "python_bindings" / "streamline_hydro_pybind.cpp"
 HYDRO_SOURCE = REPO_ROOT / "src" / "hydro.cpp"
+FLUX_SOURCE_DIR = REPO_ROOT / "src" / "flux"
 BUILD_DIR = REPO_ROOT / "build" / "pybind11"
 MODULE_NAME = "_streamline_hydro"
 
@@ -44,10 +45,6 @@ def read_settings() -> dict[str, str]:
 
 
 def compile_flags(settings: dict[str, str]) -> list[str]:
-    flux_solver = settings.get("FLUX_SOLVER", "hllc")
-    if flux_solver not in {"hllc", "llf"}:
-        raise ValueError(f"unsupported FLUX_SOLVER={flux_solver}")
-    flux_macro = "0" if flux_solver == "hllc" else "1"
     return [
         "-O3",
         "-std=c++20",
@@ -57,7 +54,6 @@ def compile_flags(settings: dict[str, str]) -> list[str]:
         "-Werror",
         f"-DSTREAM_DIM={settings.get('STREAM_DIM', '2')}",
         "-DSTREAM_GPU=0",
-        f"-DSTREAM_FLUX={flux_macro}",
         f"-DBLOCK_NX1={settings.get('BLOCK_NX1', '64')}",
         f"-DBLOCK_NX2={settings.get('BLOCK_NX2', '64')}",
         f"-DBLOCK_NX3={settings.get('BLOCK_NX3', '32')}",
@@ -65,6 +61,13 @@ def compile_flags(settings: dict[str, str]) -> list[str]:
         f"-DSIM_NX2={settings.get('SIM_NX2', '128')}",
         f"-DSIM_NX3={settings.get('SIM_NX3', '32')}",
     ]
+
+
+def flux_source(settings: dict[str, str]) -> Path:
+    flux_solver = settings.get("FLUX_SOLVER", "hllc")
+    if flux_solver not in {"hllc", "llf"}:
+        raise ValueError(f"unsupported FLUX_SOLVER={flux_solver}")
+    return FLUX_SOURCE_DIR / f"flux_{flux_solver}.cpp"
 
 
 def pybind11_include() -> list[str]:
@@ -132,6 +135,7 @@ def build(output_dir: Path) -> Path:
     include_flags = pybind11_include()
     link_flags = python_link_flags()
     settings = read_settings()
+    selected_flux_source = flux_source(settings)
     compiler = os.environ.get("CXX")
     if not compiler:
         for candidate in ("c++", "clang++", "g++"):
@@ -159,6 +163,7 @@ def build(output_dir: Path) -> Path:
         f"-I{REPO_ROOT / 'src'}",
         str(BINDINGS_SOURCE),
         str(HYDRO_SOURCE),
+        str(selected_flux_source),
         *link_flags,
         "-o",
         str(output_path),
