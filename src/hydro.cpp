@@ -4,6 +4,7 @@
  */
 
 #include "hydro.hpp"
+#include "flux/flux.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -35,145 +36,6 @@ STREAM_FORCEINLINE Real McSlope(const Real wm1, const Real w0, const Real wp1) {
   return Minmod(static_cast<Real>(0.5) * (wp1 - wm1),
                 Minmod(static_cast<Real>(2.0) * (w0 - wm1),
                        static_cast<Real>(2.0) * (wp1 - w0)));
-}
-
-/**
- * @brief Compute the physical flux from primitive and conserved variables.
- * @param primitive Primitive state.
- * @param conserved Conserved state corresponding to `primitive`.
- * @param dir Coordinate direction normal to the face.
- * @return Flux vector for the Euler equations in the selected direction.
- */
-HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& conserved,
-                             const int dir) {
-  HydroState flux{};
-  const int ivn = hydro_index::VelocityIndex(dir);
-  const int imn = hydro_index::MomentumIndex(dir);
-  const Real vn = primitive[ArrayIndex(ivn)];
-
-  flux[ArrayIndex(hydro_index::idn)] = conserved[ArrayIndex(imn)];
-  for (int n = 1; n < sim::nvar; ++n) {
-    flux[ArrayIndex(n)] = conserved[ArrayIndex(n)] * vn;
-  }
-  flux[ArrayIndex(imn)] += primitive[ArrayIndex(hydro_index::ien)];
-  flux[ArrayIndex(hydro_index::ien)] += primitive[ArrayIndex(hydro_index::ien)] * vn;
-  return flux;
-}
-
-/**
- * @brief Evaluate the HLLC approximate Riemann flux at one face.
- * @param left_primitive Left reconstructed primitive state.
- * @param right_primitive Right reconstructed primitive state.
- * @param dir Coordinate direction normal to the face.
- * @return Interface flux predicted by the HLLC solver.
- */
-[[maybe_unused]] HydroState HllcFlux(const HydroState& left_primitive,
-                                     const HydroState& right_primitive, const int dir) {
-  const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
-  const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
-  const HydroState flux_left = FluxFromPrimitive(left_primitive, left_conserved, dir);
-  const HydroState flux_right = FluxFromPrimitive(right_primitive, right_conserved, dir);
-
-  const int ivn = hydro_index::VelocityIndex(dir);
-  const int imn = hydro_index::MomentumIndex(dir);
-  const Real rho_l = left_primitive[ArrayIndex(hydro_index::idn)];
-  const Real rho_r = right_primitive[ArrayIndex(hydro_index::idn)];
-  const Real p_l = left_primitive[ArrayIndex(hydro_index::ien)];
-  const Real p_r = right_primitive[ArrayIndex(hydro_index::ien)];
-  const Real u_l = left_primitive[ArrayIndex(ivn)];
-  const Real u_r = right_primitive[ArrayIndex(ivn)];
-  const Real c_l = std::sqrt(eos::gamma * p_l / rho_l);
-  const Real c_r = std::sqrt(eos::gamma * p_r / rho_r);
-  const Real s_l = std::min(u_l - c_l, u_r - c_r);
-  const Real s_r = std::max(u_l + c_l, u_r + c_r);
-
-  if (s_l >= static_cast<Real>(0.0)) {
-    return flux_left;
-  }
-  if (s_r <= static_cast<Real>(0.0)) {
-    return flux_right;
-  }
-
-  const Real s_m =
-      (p_r - p_l + rho_l * u_l * (s_l - u_l) - rho_r * u_r * (s_r - u_r)) /
-      (rho_l * (s_l - u_l) - rho_r * (s_r - u_r));
-
-  auto star_state = [&](const HydroState& primitive, const HydroState& conserved,
-                        const Real wave_speed) {
-    HydroState star{};
-    const Real rho = primitive[ArrayIndex(hydro_index::idn)];
-    const Real pressure = primitive[ArrayIndex(hydro_index::ien)];
-    const Real velocity = primitive[ArrayIndex(ivn)];
-    const Real factor = rho * (wave_speed - velocity) / (wave_speed - s_m);
-
-    star[ArrayIndex(hydro_index::idn)] = factor;
-    for (int d = 0; d < sim::ndim; ++d) {
-      const int momentum = hydro_index::MomentumIndex(d);
-      const Real component =
-          (d == dir) ? s_m : primitive[ArrayIndex(hydro_index::VelocityIndex(d))];
-      star[ArrayIndex(momentum)] = factor * component;
-    }
-
-    const Real energy = conserved[ArrayIndex(hydro_index::ien)];
-    star[ArrayIndex(hydro_index::ien)] =
-        factor * ((energy / rho) + (s_m - velocity) *
-                                     (s_m + pressure / (rho * (wave_speed - velocity))));
-    return star;
-  };
-
-  const HydroState left_star = star_state(left_primitive, left_conserved, s_l);
-  const HydroState right_star = star_state(right_primitive, right_conserved, s_r);
-  HydroState flux{};
-
-  if (s_m >= static_cast<Real>(0.0)) {
-    for (int n = 0; n < sim::nvar; ++n) {
-      flux[ArrayIndex(n)] =
-          flux_left[ArrayIndex(n)] +
-          s_l * (left_star[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]);
-    }
-  } else {
-    for (int n = 0; n < sim::nvar; ++n) {
-      flux[ArrayIndex(n)] =
-          flux_right[ArrayIndex(n)] +
-          s_r * (right_star[ArrayIndex(n)] - right_conserved[ArrayIndex(n)]);
-    }
-  }
-
-  flux[ArrayIndex(imn)] += static_cast<Real>(0.0);
-  return flux;
-}
-
-/**
- * @brief Evaluate the local Lax-Friedrichs flux at one face.
- * @param left_primitive Left reconstructed primitive state.
- * @param right_primitive Right reconstructed primitive state.
- * @param dir Coordinate direction normal to the face.
- * @return Interface flux predicted by the LLF solver.
- */
-[[maybe_unused]] HydroState LlfFlux(const HydroState& left_primitive,
-                                    const HydroState& right_primitive, const int dir) {
-  const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
-  const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
-  const HydroState flux_left = FluxFromPrimitive(left_primitive, left_conserved, dir);
-  const HydroState flux_right = FluxFromPrimitive(right_primitive, right_conserved, dir);
-
-  const int ivn = hydro_index::VelocityIndex(dir);
-  const Real c_l = std::sqrt(eos::gamma * left_primitive[ArrayIndex(hydro_index::ien)] /
-                             left_primitive[ArrayIndex(hydro_index::idn)]);
-  const Real c_r = std::sqrt(eos::gamma * right_primitive[ArrayIndex(hydro_index::ien)] /
-                             right_primitive[ArrayIndex(hydro_index::idn)]);
-  const Real alpha =
-      std::max(std::abs(left_primitive[ArrayIndex(ivn)]) + c_l,
-               std::abs(right_primitive[ArrayIndex(ivn)]) + c_r);
-
-  HydroState flux{};
-  for (int n = 0; n < sim::nvar; ++n) {
-    flux[ArrayIndex(n)] = static_cast<Real>(0.5) *
-                          (flux_left[ArrayIndex(n)] + flux_right[ArrayIndex(n)] -
-                           alpha *
-                               (right_conserved[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]));
-  }
-  return flux;
 }
 
 /**
@@ -303,23 +165,25 @@ Real PressureFromConserved(const HydroState& conserved) {
   return ConservedToPrimitive(conserved)[ArrayIndex(hydro_index::ien)];
 }
 
-/** @brief Return the compile-time-selected flux solver name. */
-const char* FluxName() {
-  if constexpr (flux::solver == flux::hllc) {
-    return "hllc";
-  } else {
-    return "llf";
+namespace flux {
+
+HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& conserved,
+                             const int dir) {
+  HydroState flux{};
+  const int ivn = hydro_index::VelocityIndex(dir);
+  const int imn = hydro_index::MomentumIndex(dir);
+  const Real vn = primitive[ArrayIndex(ivn)];
+
+  flux[ArrayIndex(hydro_index::idn)] = conserved[ArrayIndex(imn)];
+  for (int n = 1; n < sim::nvar; ++n) {
+    flux[ArrayIndex(n)] = conserved[ArrayIndex(n)] * vn;
   }
+  flux[ArrayIndex(imn)] += primitive[ArrayIndex(hydro_index::ien)];
+  flux[ArrayIndex(hydro_index::ien)] += primitive[ArrayIndex(hydro_index::ien)] * vn;
+  return flux;
 }
 
-/** @brief Dispatch to the compile-time-selected Riemann solver. */
-HydroState InterfaceFlux(const HydroState& left, const HydroState& right, const int dir) {
-  if constexpr (flux::solver == flux::hllc) {
-    return HllcFlux(left, right, dir);
-  } else {
-    return LlfFlux(left, right, dir);
-  }
-}
+}  // namespace flux
 
 /**
  * @brief Reconstruct left and right face states with the MC limiter.

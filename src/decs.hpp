@@ -84,22 +84,6 @@ constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
 }  // namespace sim
 
 /**
- * @brief Compile-time flux solver selection.
- */
-namespace flux {
-#ifndef STREAM_FLUX
-#define STREAM_FLUX 0
-#endif
-/** @brief Identifier for the HLLC approximate Riemann solver. */
-constexpr int hllc = 0;
-/** @brief Identifier for the local Lax-Friedrichs flux. */
-constexpr int llf = 1;
-/** @brief Flux solver selected at compile time. */
-constexpr int solver = STREAM_FLUX;
-static_assert(solver == hllc || solver == llf, "STREAM_FLUX must be 0 (hllc) or 1 (llf)");
-}  // namespace flux
-
-/**
  * @brief Compile-time block dimensions and ghost-zone-expanded extents.
  */
 namespace block {

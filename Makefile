@@ -58,9 +58,9 @@ endif
 endif
 
 ifeq ($(FLUX_SOLVER),hllc)
-FLUX_SOLVER_DEF := 0
+FLUX_SRC_FILE := src/flux/flux_hllc.cpp
 else ifeq ($(FLUX_SOLVER),llf)
-FLUX_SOLVER_DEF := 1
+FLUX_SRC_FILE := src/flux/flux_llf.cpp
 else
 $(error FLUX_SOLVER must be one of: hllc, llf)
 endif
@@ -84,7 +84,7 @@ endif
 # General compiler specifications
 
 CXX = mpicxx
-CPPFLAGS :=
+CPPFLAGS := -Isrc
 CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
 LDFLAGS :=
 HDF5_SHOW := $(shell h5c++ -show)
@@ -97,15 +97,14 @@ EXE_DIR := bin/
 EXECUTABLE := $(EXE_DIR)streamline
 CORE_SRC_FILES := $(filter-out src/problem.cpp,$(wildcard src/*.cpp))
 PGEN_FILE := src/pgen/$(PROBLEM_FILE)
-SRC_FILES := $(CORE_SRC_FILES) $(PGEN_FILE)
-HPP_FILES := $(wildcard src/*.hpp)
+SRC_FILES := $(CORE_SRC_FILES) $(FLUX_SRC_FILE) $(PGEN_FILE)
+HPP_FILES := $(wildcard src/*.hpp) $(wildcard src/flux/*.hpp)
 OBJ_DIR := obj/
 OBJ_FILES := $(addprefix $(OBJ_DIR),$(notdir $(SRC_FILES:.cpp=.o)))
 SRC_PREFIX := src/
-SRC_DIRS := $(dir $(SRC_FILES))
+SRC_DIRS := $(sort $(dir $(SRC_FILES)))
 VPATH := $(SRC_DIRS)
 DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
-        -DSTREAM_FLUX=$(FLUX_SOLVER_DEF) \
         -DSIM_NX1=$(SIM_NX1) -DSIM_NX2=$(SIM_NX2) -DSIM_NX3=$(SIM_NX3) \
         -DSIM_TEND=$(TEND) \
         -DDOMAIN_X1_MIN=$(X1MIN) -DDOMAIN_X1_MAX=$(X1MAX) \
