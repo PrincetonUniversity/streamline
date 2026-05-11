@@ -3,15 +3,17 @@
  * @brief HLLC interface-flux implementation selected at build time.
  */
 
+#include "decs.hpp"
 #include "flux/flux.hpp"
+#include "hydro.hpp"
 
 #include <algorithm>
 #include <cmath>
 
 namespace {
 
-HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_primitive,
-                    const int dir) {
+[[nodiscard]] HydroState HllcFlux(const HydroState& left_primitive,
+                                  const HydroState& right_primitive, const int dir) {
   const HydroState left_conserved = hydro::PrimitiveToConserved(left_primitive);
   const HydroState right_conserved = hydro::PrimitiveToConserved(right_primitive);
   const HydroState flux_left = hydro::flux::FluxFromPrimitive(left_primitive, left_conserved, dir);
@@ -39,8 +41,8 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
   }
 
   const Real s_m =
-      (p_r - p_l + rho_l * u_l * (s_l - u_l) - rho_r * u_r * (s_r - u_r)) /
-      (rho_l * (s_l - u_l) - rho_r * (s_r - u_r));
+      (p_r - p_l + (rho_l * u_l * (s_l - u_l)) - (rho_r * u_r * (s_r - u_r))) /
+      ((rho_l * (s_l - u_l)) - (rho_r * (s_r - u_r)));
 
   auto star_state = [&](const HydroState& primitive, const HydroState& conserved,
                         const Real wave_speed) {
@@ -60,8 +62,9 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
 
     const Real energy = conserved[ArrayIndex(hydro_index::ien)];
     star[ArrayIndex(hydro_index::ien)] =
-        factor * ((energy / rho) + (s_m - velocity) *
-                                     (s_m + pressure / (rho * (wave_speed - velocity))));
+        factor * ((energy / rho) +
+                  ((s_m - velocity) *
+                   (s_m + (pressure / (rho * (wave_speed - velocity))))));
     return star;
   };
 
@@ -73,13 +76,13 @@ HydroState HllcFlux(const HydroState& left_primitive, const HydroState& right_pr
     for (int n = 0; n < sim::nvar; ++n) {
       flux[ArrayIndex(n)] =
           flux_left[ArrayIndex(n)] +
-          s_l * (left_star[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]);
+          (s_l * (left_star[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]));
     }
   } else {
     for (int n = 0; n < sim::nvar; ++n) {
       flux[ArrayIndex(n)] =
           flux_right[ArrayIndex(n)] +
-          s_r * (right_star[ArrayIndex(n)] - right_conserved[ArrayIndex(n)]);
+          (s_r * (right_star[ArrayIndex(n)] - right_conserved[ArrayIndex(n)]));
     }
   }
 

@@ -3,6 +3,9 @@
  * @brief Uniform-flow initial conditions.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
 
 namespace problem {
@@ -14,7 +17,8 @@ const char* Name() { return "uniform"; }
  * @brief Initialize a spatially uniform primitive state across the block.
  * @param block Block whose active cells are initialized.
  */
-void InitializeBlock(const SimulationConfig&, MeshBlock* block) {
+void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
+  (void)config;
   detail::InitializeCells(block, [&](const int, const int, const int, const Real, const Real,
                                      const Real, HydroState* primitive) {
     (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);

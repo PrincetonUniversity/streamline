@@ -3,6 +3,9 @@
  * @brief Sod shock-tube initial conditions.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
 
 namespace problem {

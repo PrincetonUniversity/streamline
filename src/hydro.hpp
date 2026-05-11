@@ -33,27 +33,27 @@ namespace hydro {
  * @param primitive Primitive state ordered by `hydro_index`.
  * @return Conserved state with density and pressure clipped to the configured floors.
  */
-HydroState PrimitiveToConserved(const HydroState& primitive);
+[[nodiscard]] HydroState PrimitiveToConserved(const HydroState& primitive);
 
 /**
  * @brief Convert conserved variables to primitive variables.
  * @param conserved Conserved state ordered by `hydro_index`.
  * @return Primitive state with density and pressure clipped to the configured floors.
  */
-HydroState ConservedToPrimitive(const HydroState& conserved);
+[[nodiscard]] HydroState ConservedToPrimitive(const HydroState& conserved);
 
 /**
  * @brief Recover thermodynamic pressure from a conserved state.
  * @param conserved Conserved state ordered by `hydro_index`.
  * @return Pressure component of the corresponding primitive state.
  */
-Real PressureFromConserved(const HydroState& conserved);
+[[nodiscard]] Real PressureFromConserved(const HydroState& conserved);
 
 /**
  * @brief Report the build-selected flux solver name.
  * @return Solver name used in output metadata.
  */
-const char* FluxName();
+[[nodiscard]] const char* FluxName();
 
 /**
  * @brief Evaluate the build-selected interface flux for one face.
@@ -62,7 +62,7 @@ const char* FluxName();
  * @param dir Coordinate direction normal to the face.
  * @return Conserved-variable flux for the selected solver.
  */
-HydroState InterfaceFlux(const HydroState& left, const HydroState& right, int dir);
+[[nodiscard]] HydroState InterfaceFlux(const HydroState& left, const HydroState& right, int dir);
 
 /**
  * @brief Reconstruct left and right primitive states at one face.
@@ -115,7 +115,7 @@ void UpdateConserved(const ConstStateView& conserved, const std::array<ConstStat
  * @param dx Cell widths for each coordinate direction.
  * @return Minimum stable timestep over active cells in the block.
  */
-Real EstimateDt(const ConstStateView& conserved, const std::array<Real, 3>& dx);
+[[nodiscard]] Real EstimateDt(const ConstStateView& conserved, const std::array<Real, 3>& dx);
 
 }  // namespace hydro
 

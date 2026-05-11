@@ -3,6 +3,9 @@
  * @brief Kelvin-Helmholtz shear-layer initial conditions.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
 
 #include <cmath>
@@ -22,12 +25,16 @@ void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
   const Real y_half_width = static_cast<Real>(0.25) * (config.x2max - config.x2min);
   detail::InitializeCells(block, [&](const int, const int, const int, const Real x, const Real y,
                                      const Real, HydroState* primitive) {
-    (*primitive)[ArrayIndex(hydro_index::idn)] =
-        (std::abs(y - y_mid) < y_half_width) ? static_cast<Real>(2.0) : static_cast<Real>(1.0);
-    (*primitive)[ArrayIndex(hydro_index::iv1)] =
-        ((*primitive)[ArrayIndex(hydro_index::idn)] > static_cast<Real>(1.5))
-            ? static_cast<Real>(0.5)
-            : static_cast<Real>(-0.5);
+    if (std::abs(y - y_mid) < y_half_width) {
+      (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(2.0);
+    } else {
+      (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
+    }
+    if ((*primitive)[ArrayIndex(hydro_index::idn)] > static_cast<Real>(1.5)) {
+      (*primitive)[ArrayIndex(hydro_index::iv1)] = static_cast<Real>(0.5);
+    } else {
+      (*primitive)[ArrayIndex(hydro_index::iv1)] = static_cast<Real>(-0.5);
+    }
     if constexpr (sim::ndim >= 2) {
       (*primitive)[ArrayIndex(hydro_index::iv2)] =
           static_cast<Real>(0.01) * std::sin(static_cast<Real>(12.566370614359172) * x);

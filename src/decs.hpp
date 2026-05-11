@@ -103,11 +103,11 @@ constexpr int nx2 = (sim::ndim >= 2) ? BLOCK_NX2 : 1;
 /** @brief Active cells per block along `x3`, or one in lower-dimensional runs. */
 constexpr int nx3 = (sim::ndim >= 3) ? BLOCK_NX3 : 1;
 /** @brief Total stored cells per block along `x1`, including ghost zones. */
-constexpr int total_nx1 = nx1 + 2 * sim::nghost;
+constexpr int total_nx1 = nx1 + (2 * sim::nghost);
 /** @brief Total stored cells per block along `x2`, including ghost zones. */
-constexpr int total_nx2 = (sim::ndim >= 2) ? nx2 + 2 * sim::nghost : 1;
+constexpr int total_nx2 = (sim::ndim >= 2) ? (nx2 + (2 * sim::nghost)) : 1;
 /** @brief Total stored cells per block along `x3`, including ghost zones. */
-constexpr int total_nx3 = (sim::ndim >= 3) ? nx3 + 2 * sim::nghost : 1;
+constexpr int total_nx3 = (sim::ndim >= 3) ? (nx3 + (2 * sim::nghost)) : 1;
 }  // namespace block
 
 /**
@@ -206,8 +206,13 @@ constexpr bool ValidBoundaryCode(const int code) { return code >= 0 && code <= 2
  * @return Corresponding boundary enum.
  */
 constexpr BoundaryType BoundaryFromCode(const int code) {
-  return (code == 0) ? BoundaryType::periodic
-                     : ((code == 1) ? BoundaryType::outflow : BoundaryType::reflecting);
+  if (code == 0) {
+    return BoundaryType::periodic;
+  }
+  if (code == 1) {
+    return BoundaryType::outflow;
+  }
+  return BoundaryType::reflecting;
 }
 
 static_assert(ValidBoundaryCode(BOUNDARY_X1_LOWER), "BOUNDARY_X1_LOWER must be 0, 1, or 2");
@@ -295,15 +300,23 @@ class MeshBlock;
  * @param dim Direction index.
  * @return `sim::nghost` for active dimensions and zero for collapsed dimensions.
  */
-constexpr int ActiveBegin(const int dim) { return (dim < sim::ndim) ? sim::nghost : 0; }
+[[nodiscard]] constexpr int ActiveBegin(const int dim) {
+  return (dim < sim::ndim) ? sim::nghost : 0;
+}
 
 /**
  * @brief Return the active-zone extent for a dimension.
  * @param dim Direction index.
  * @return Block extent without ghost zones.
  */
-constexpr int ActiveExtent(const int dim) {
-  return (dim == 0) ? block::nx1 : ((dim == 1) ? block::nx2 : block::nx3);
+[[nodiscard]] constexpr int ActiveExtent(const int dim) {
+  if (dim == 0) {
+    return block::nx1;
+  }
+  if (dim == 1) {
+    return block::nx2;
+  }
+  return block::nx3;
 }
 
 /**
@@ -311,8 +324,14 @@ constexpr int ActiveExtent(const int dim) {
  * @param dim Direction index.
  * @return Block extent with ghost zones.
  */
-constexpr int TotalExtent(const int dim) {
-  return (dim == 0) ? block::total_nx1 : ((dim == 1) ? block::total_nx2 : block::total_nx3);
+[[nodiscard]] constexpr int TotalExtent(const int dim) {
+  if (dim == 0) {
+    return block::total_nx1;
+  }
+  if (dim == 1) {
+    return block::total_nx2;
+  }
+  return block::total_nx3;
 }
 
 /**
@@ -320,7 +339,7 @@ constexpr int TotalExtent(const int dim) {
  * @param boundary Boundary enum value.
  * @return Lowercase boundary-condition name.
  */
-inline std::string ToString(const BoundaryType boundary) {
+[[nodiscard]] inline std::string ToString(const BoundaryType boundary) {
   switch (boundary) {
     case BoundaryType::periodic:
       return "periodic";
@@ -337,7 +356,7 @@ inline std::string ToString(const BoundaryType boundary) {
  * @param value Signed integer index.
  * @return Unsigned index value suitable for `std::array` access.
  */
-constexpr std::size_t ArrayIndex(const int value) {
+[[nodiscard]] constexpr std::size_t ArrayIndex(const int value) {
   return static_cast<std::size_t>(value);
 }
 

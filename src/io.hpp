@@ -10,6 +10,8 @@
 
 #include "decs.hpp"
 
+class Mesh;
+
 /**
  * @brief HDF5 output routines.
  */

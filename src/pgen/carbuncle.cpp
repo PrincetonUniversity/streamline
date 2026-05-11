@@ -3,7 +3,12 @@
  * @brief Planar shock initial conditions with a seeded transverse perturbation.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
+
+#include <cmath>
 
 namespace problem {
 
@@ -16,7 +21,8 @@ const char* Name() { return "carbuncle"; }
  * @param block Block whose active cells are initialized.
  */
 void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
-  const Real shock_position = config.x1min + static_cast<Real>(0.25) * (config.x1max - config.x1min);
+  const Real shock_position =
+      config.x1min + (static_cast<Real>(0.25) * (config.x1max - config.x1min));
   const Real y_mid = static_cast<Real>(0.5) * (config.x2min + config.x2max);
   const Real y_width = static_cast<Real>(0.05) * (config.x2max - config.x2min);
 
@@ -32,7 +38,8 @@ void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
       (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.0);
     }
 
-    if (x >= shock_position && x < shock_position + static_cast<Real>(0.5) * block->dx[0] &&
+    if (x >= shock_position &&
+        x < shock_position + (static_cast<Real>(0.5) * block->dx[0]) &&
         std::abs(y - y_mid) < y_width) {
       (*primitive)[ArrayIndex(hydro_index::ien)] *= static_cast<Real>(1.01);
     }

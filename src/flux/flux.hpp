@@ -17,7 +17,8 @@ namespace hydro::flux {
  * @param dir Coordinate direction normal to the face.
  * @return Flux vector in the selected direction.
  */
-HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& conserved, int dir);
+[[nodiscard]] HydroState FluxFromPrimitive(const HydroState& primitive, const HydroState& conserved,
+                                           int dir);
 
 }  // namespace hydro::flux
 

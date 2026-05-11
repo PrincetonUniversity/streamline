@@ -3,6 +3,9 @@
  * @brief Spherical blast-wave initial conditions.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
 
 namespace problem {
@@ -21,10 +24,12 @@ void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
   const Real cz = static_cast<Real>(0.5) * (config.x3min + config.x3max);
   detail::InitializeCells(block, [&](const int, const int, const int, const Real x, const Real y,
                                      const Real z, HydroState* primitive) {
-    const Real r2 = (x - cx) * (x - cx) + (y - cy) * (y - cy) + (z - cz) * (z - cz);
+    const Real r2 =
+        ((x - cx) * (x - cx)) + ((y - cy) * (y - cy)) + ((z - cz) * (z - cz));
     (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
     (*primitive)[ArrayIndex(hydro_index::ien)] =
-        (r2 < static_cast<Real>(0.01)) ? static_cast<Real>(10.0) : static_cast<Real>(0.1);
+        (r2 < static_cast<Real>(0.01)) ? static_cast<Real>(10.0)
+                                       : static_cast<Real>(0.1);
   });
 }
 

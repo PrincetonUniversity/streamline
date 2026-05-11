@@ -34,7 +34,7 @@
 /** @brief Placeholder host/device annotation for future accelerator portability work. */
 #define STREAM_HOST_DEVICE
 
-#if defined(_OPENMP)
+#ifdef _OPENMP
 /** @brief SIMD loop annotation used on supported compilers. */
 #define STREAM_SIMD_PRAGMA STREAM_PRAGMA(omp simd)
 #if STREAM_GPU_ENABLED

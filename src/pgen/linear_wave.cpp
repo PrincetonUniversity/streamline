@@ -3,6 +3,9 @@
  * @brief Small-amplitude acoustic wave initial conditions.
  */
 
+#include "../decs.hpp"
+#include "../hydro.hpp"
+#include "../mesh.hpp"
 #include "../problem.hpp"
 
 #include <cmath>
@@ -30,7 +33,7 @@ void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
     (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0) + perturbation;
     (*primitive)[ArrayIndex(hydro_index::iv1)] = sound_speed * perturbation;
     (*primitive)[ArrayIndex(hydro_index::ien)] =
-        static_cast<Real>(1.0) + eos::gamma * perturbation;
+        static_cast<Real>(1.0) + (eos::gamma * perturbation);
   });
 }
 
