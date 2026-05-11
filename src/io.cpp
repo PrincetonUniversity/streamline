@@ -5,14 +5,19 @@
 
 #include "io.hpp"
 
+#include "decs.hpp"
+#include "hydro.hpp"
+#include "mesh.hpp"
+#include "parallel.hpp"
+#include "problem.hpp"
+
 #include <array>
 #include <cstdio>
 #include <string>
 
+// HDF5 public macros expand through initialization helpers that clang-tidy misattributes.
+// NOLINTBEGIN(misc-include-cleaner,readability-simplify-boolean-expr,modernize-avoid-c-arrays,bugprone-casting-through-void)
 #include <hdf5.h>
-
-#include "mesh.hpp"
-#include "problem.hpp"
 
 namespace {
 
@@ -88,9 +93,9 @@ std::array<Real, 3> ComputeCellSpacing(const Mesh& mesh) {
 std::array<Real, 3> ComputeBlockLower(const Mesh& mesh, const std::array<int, 3>& logical,
                                       const std::array<Real, 3>& dx) {
   const SimulationConfig& config = mesh.config();
-  return {config.x1min + dx[0] * static_cast<Real>(logical[0] * ::block::nx1),
-          config.x2min + dx[1] * static_cast<Real>(logical[1] * ::block::nx2),
-          config.x3min + dx[2] * static_cast<Real>(logical[2] * ::block::nx3)};
+  return {config.x1min + (dx[0] * static_cast<Real>(logical[0] * ::block::nx1)),
+          config.x2min + (dx[1] * static_cast<Real>(logical[1] * ::block::nx2)),
+          config.x3min + (dx[2] * static_cast<Real>(logical[2] * ::block::nx3))};
 }
 
 /**
@@ -101,9 +106,9 @@ std::array<Real, 3> ComputeBlockLower(const Mesh& mesh, const std::array<int, 3>
  */
 std::array<Real, 3> ComputeBlockUpper(const std::array<Real, 3>& lower,
                                       const std::array<Real, 3>& dx) {
-  return {lower[0] + dx[0] * static_cast<Real>(::block::nx1),
-          lower[1] + dx[1] * static_cast<Real>(::block::nx2),
-          lower[2] + dx[2] * static_cast<Real>(::block::nx3)};
+  return {lower[0] + (dx[0] * static_cast<Real>(::block::nx1)),
+          lower[1] + (dx[1] * static_cast<Real>(::block::nx2)),
+          lower[2] + (dx[2] * static_cast<Real>(::block::nx3))};
 }
 
 /**
@@ -139,16 +144,17 @@ namespace io {
  * @param output_index Output sequence number appended to the filename.
  */
 void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_index) {
-  char filename[256];
-  std::snprintf(filename, sizeof(filename), "%s_out%04d.h5", prefix.c_str(), output_index);
+  std::array<char, 256> filename{};
+  std::snprintf(filename.data(), filename.size(), "%s_out%04d.h5", prefix.c_str(),
+                output_index);
 
   const hid_t file_access = H5Pcreate(H5P_FILE_ACCESS);
-  H5Pset_fapl_mpio(file_access, mesh.parallel().comm(), MPI_INFO_NULL);
+  H5Pset_fapl_mpio(file_access, ParallelContext::comm(), MPI_INFO_NULL);
   H5Pset_all_coll_metadata_ops(file_access, true);
   H5Pset_coll_metadata_write(file_access, true);
 
-  mesh.parallel().Barrier();
-  const hid_t file = H5Fcreate(filename, H5F_ACC_TRUNC, H5P_DEFAULT, file_access);
+  ParallelContext::Barrier();
+  const hid_t file = H5Fcreate(filename.data(), H5F_ACC_TRUNC, H5P_DEFAULT, file_access);
   H5Pclose(file_access);
 
   WriteScalarAttribute(file, "stream_dim", sim::ndim);
@@ -164,9 +170,10 @@ void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_ind
   H5Pset_dxpl_mpio(dataset_xfer, H5FD_MPIO_COLLECTIVE);
 
   const std::array<Real, 3> dx = ComputeCellSpacing(mesh);
-  hsize_t dims[4] = {static_cast<hsize_t>(sim::nvar), static_cast<hsize_t>(::block::total_nx3),
-                     static_cast<hsize_t>(::block::total_nx2),
-                     static_cast<hsize_t>(::block::total_nx1)};
+  std::array<hsize_t, 4> dims = {static_cast<hsize_t>(sim::nvar),
+                                 static_cast<hsize_t>(::block::total_nx3),
+                                 static_cast<hsize_t>(::block::total_nx2),
+                                 static_cast<hsize_t>(::block::total_nx1)};
 
   for (int bk = 0; bk < mesh.block_counts()[2]; ++bk) {
     for (int bj = 0; bj < mesh.block_counts()[1]; ++bj) {
@@ -176,13 +183,14 @@ void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_ind
         const std::array<Real, 3> lower = ComputeBlockLower(mesh, logical, dx);
         const std::array<Real, 3> upper = ComputeBlockUpper(lower, dx);
 
-        char group_name[64];
-        std::snprintf(group_name, sizeof(group_name), "block_%04d", gid);
+        std::array<char, 64> group_name{};
+        std::snprintf(group_name.data(), group_name.size(), "block_%04d", gid);
         const hid_t block_group =
-            H5Gcreate2(blocks_group, group_name, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+            H5Gcreate2(blocks_group, group_name.data(), H5P_DEFAULT, H5P_DEFAULT,
+                       H5P_DEFAULT);
         WriteBlockMetadata(block_group, gid, logical, lower, upper);
 
-        const hid_t dataspace = H5Screate_simple(4, dims, nullptr);
+        const hid_t dataspace = H5Screate_simple(4, dims.data(), nullptr);
         const hid_t dataset =
             H5Dcreate2(block_group, "conserved", H5T_NATIVE_DOUBLE, dataspace, H5P_DEFAULT,
                        H5P_DEFAULT, H5P_DEFAULT);
@@ -192,7 +200,7 @@ void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_ind
         const void* buffer = has_local_block ? mesh.local_blocks().at(local_index).conserved.data() : nullptr;
 
         hid_t file_space = H5Dget_space(dataset);
-        hid_t mem_space = H5Screate_simple(4, dims, nullptr);
+        hid_t mem_space = H5Screate_simple(4, dims.data(), nullptr);
         if (has_local_block) {
           H5Sselect_all(file_space);
           H5Sselect_all(mem_space);
@@ -213,8 +221,10 @@ void WriteMesh(const Mesh& mesh, const std::string& prefix, const int output_ind
 
   H5Pclose(dataset_xfer);
   H5Gclose(blocks_group);
-  mesh.parallel().Barrier();
+  ParallelContext::Barrier();
   H5Fclose(file);
 }
 
 }  // namespace io
+
+// NOLINTEND(misc-include-cleaner,readability-simplify-boolean-expr,modernize-avoid-c-arrays,bugprone-casting-through-void)

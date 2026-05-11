@@ -39,11 +39,11 @@ class ArrayView {
       : data_(data), extents_(extents), strides_(strides) {}
 
   /** @brief Return the underlying data pointer. */
-  T* data() const { return data_; }
+  [[nodiscard]] T* data() const { return data_; }
   /** @brief Return the logical extents for each dimension. */
-  const extent_type& extents() const { return extents_; }
+  [[nodiscard]] const extent_type& extents() const { return extents_; }
   /** @brief Return the row-major strides for each dimension. */
-  const stride_type& strides() const { return strides_; }
+  [[nodiscard]] const stride_type& strides() const { return strides_; }
 
   /**
    * @brief Access one element by logical indices.
@@ -177,21 +177,23 @@ class StreamArray {
   }
 
   /** @brief Return a mutable view over the entire array. */
-  ArrayView<T, Rank> View() { return ArrayView<T, Rank>(data_, extents_, strides_); }
+  [[nodiscard]] ArrayView<T, Rank> View() {
+    return ArrayView<T, Rank>(data_, extents_, strides_);
+  }
 
   /** @brief Return a read-only view over the entire array. */
-  ArrayView<const T, Rank> ConstView() const {
+  [[nodiscard]] ArrayView<const T, Rank> ConstView() const {
     return ArrayView<const T, Rank>(data_, extents_, strides_);
   }
 
   /** @brief Return the logical extents for each dimension. */
-  const extent_type& extents() const { return extents_; }
+  [[nodiscard]] const extent_type& extents() const { return extents_; }
   /** @brief Return the total number of stored elements. */
-  std::size_t size() const { return size_; }
+  [[nodiscard]] std::size_t size() const { return size_; }
   /** @brief Return a mutable pointer to the contiguous storage. */
-  T* data() { return data_; }
+  [[nodiscard]] T* data() { return data_; }
   /** @brief Return a read-only pointer to the contiguous storage. */
-  const T* data() const { return data_; }
+  [[nodiscard]] const T* data() const { return data_; }
 
  private:
   /**

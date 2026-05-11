@@ -28,39 +28,39 @@ class ParallelContext {
   ~ParallelContext();
 
   /** @brief Return the calling rank in `MPI_COMM_WORLD`. */
-  int rank() const { return rank_; }
+  [[nodiscard]] int rank() const { return rank_; }
 
   /** @brief Return the size of `MPI_COMM_WORLD`. */
-  int size() const { return size_; }
+  [[nodiscard]] int size() const { return size_; }
 
   /** @brief Report whether this rank is the designated root rank. */
-  bool is_root() const { return rank_ == 0; }
+  [[nodiscard]] bool is_root() const { return rank_ == 0; }
 
   /** @brief Return the communicator used throughout the code. */
-  MPI_Comm comm() const { return MPI_COMM_WORLD; }
+  [[nodiscard]] static MPI_Comm comm() { return MPI_COMM_WORLD; }  // NOLINT(bugprone-casting-through-void)
 
   /** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
-  void Barrier() const;
+  static void Barrier();
 
   /**
    * @brief Compute the global minimum of one scalar value.
    * @param value Local value on the calling rank.
    * @return Minimum over all ranks.
    */
-  Real Min(Real value) const;
+  [[nodiscard]] static Real Min(Real value);
 
   /**
    * @brief Compute the global maximum of one scalar value.
    * @param value Local value on the calling rank.
    * @return Maximum over all ranks.
    */
-  Real Max(Real value) const;
+  [[nodiscard]] static Real Max(Real value);
 
   /**
    * @brief Return the current MPI wall-clock time.
    * @return Time in seconds from the MPI implementation timer.
    */
-  double WallTime() const;
+  [[nodiscard]] static double WallTime();
 
  private:
   /** @brief Whether this instance is responsible for calling `MPI_Finalize`. */

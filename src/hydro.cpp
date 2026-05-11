@@ -3,10 +3,13 @@
  * @brief Hydrodynamic reconstruction, Riemann solver, and update implementation.
  */
 
+#include "decs.hpp"
 #include "hydro.hpp"
+#include "stream_macros.hpp"
 #include "flux/flux.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 
@@ -18,11 +21,14 @@ namespace {
  * @param b Second slope estimate.
  * @return Limited slope with total-variation-diminishing behavior.
  */
-STREAM_FORCEINLINE Real Minmod(const Real a, const Real b) {
+[[nodiscard]] STREAM_FORCEINLINE Real Minmod(const Real a, const Real b) {
   if (a * b <= static_cast<Real>(0.0)) {
     return static_cast<Real>(0.0);
   }
-  return (std::abs(a) < std::abs(b)) ? a : b;
+  if (std::abs(a) < std::abs(b)) {
+    return a;
+  }
+  return b;
 }
 
 /**
@@ -32,7 +38,8 @@ STREAM_FORCEINLINE Real Minmod(const Real a, const Real b) {
  * @param wp1 Primitive value one cell above the center.
  * @return Limited slope used for piecewise-linear reconstruction.
  */
-STREAM_FORCEINLINE Real McSlope(const Real wm1, const Real w0, const Real wp1) {
+[[nodiscard]] STREAM_FORCEINLINE Real McSlope(const Real wm1, const Real w0,
+                                              const Real wp1) {
   return Minmod(static_cast<Real>(0.5) * (wp1 - wm1),
                 Minmod(static_cast<Real>(2.0) * (w0 - wm1),
                        static_cast<Real>(2.0) * (wp1 - w0)));
@@ -136,7 +143,7 @@ HydroState PrimitiveToConserved(const HydroState& primitive) {
   }
 
   const Real pressure = std::max(primitive[ArrayIndex(hydro_index::ien)], sim::pressure_floor);
-  conserved[ArrayIndex(hydro_index::ien)] = pressure * eos::inv_gm1 + kinetic;
+  conserved[ArrayIndex(hydro_index::ien)] = (pressure * eos::inv_gm1) + kinetic;
   return conserved;
 }
 
@@ -217,33 +224,43 @@ void ReconstructFaces(const ConstStateView& primitive, const int dir, const int 
       right_i = i_face;
     }
 
-    const Real left_slope = (dir == 0)
-                                ? McSlope(primitive(n, left_k, left_j, left_i - 1),
-                                          primitive(n, left_k, left_j, left_i),
-                                          primitive(n, left_k, left_j, left_i + 1))
-                                : (dir == 1)
-                                      ? McSlope(primitive(n, left_k, left_j - 1, left_i),
-                                                primitive(n, left_k, left_j, left_i),
-                                                primitive(n, left_k, left_j + 1, left_i))
-                                      : McSlope(primitive(n, left_k - 1, left_j, left_i),
-                                                primitive(n, left_k, left_j, left_i),
-                                                primitive(n, left_k + 1, left_j, left_i));
-    const Real right_slope = (dir == 0)
-                                 ? McSlope(primitive(n, right_k, right_j, right_i - 1),
-                                           primitive(n, right_k, right_j, right_i),
-                                           primitive(n, right_k, right_j, right_i + 1))
-                                 : (dir == 1)
-                                       ? McSlope(primitive(n, right_k, right_j - 1, right_i),
-                                                 primitive(n, right_k, right_j, right_i),
-                                                 primitive(n, right_k, right_j + 1, right_i))
-                                       : McSlope(primitive(n, right_k - 1, right_j, right_i),
-                                                 primitive(n, right_k, right_j, right_i),
-                                                 primitive(n, right_k + 1, right_j, right_i));
+    Real left_slope = static_cast<Real>(0.0);
+    Real right_slope = static_cast<Real>(0.0);
+    if (dir == 0) {
+      left_slope =
+          McSlope(primitive(n, left_k, left_j, left_i - 1),
+                  primitive(n, left_k, left_j, left_i),
+                  primitive(n, left_k, left_j, left_i + 1));
+      right_slope =
+          McSlope(primitive(n, right_k, right_j, right_i - 1),
+                  primitive(n, right_k, right_j, right_i),
+                  primitive(n, right_k, right_j, right_i + 1));
+    } else if (dir == 1) {
+      left_slope =
+          McSlope(primitive(n, left_k, left_j - 1, left_i),
+                  primitive(n, left_k, left_j, left_i),
+                  primitive(n, left_k, left_j + 1, left_i));
+      right_slope =
+          McSlope(primitive(n, right_k, right_j - 1, right_i),
+                  primitive(n, right_k, right_j, right_i),
+                  primitive(n, right_k, right_j + 1, right_i));
+    } else {
+      left_slope =
+          McSlope(primitive(n, left_k - 1, left_j, left_i),
+                  primitive(n, left_k, left_j, left_i),
+                  primitive(n, left_k + 1, left_j, left_i));
+      right_slope =
+          McSlope(primitive(n, right_k - 1, right_j, right_i),
+                  primitive(n, right_k, right_j, right_i),
+                  primitive(n, right_k + 1, right_j, right_i));
+    }
 
     (*left)[ArrayIndex(n)] =
-        primitive(n, left_k, left_j, left_i) + static_cast<Real>(0.5) * left_slope;
+        primitive(n, left_k, left_j, left_i) +
+        (static_cast<Real>(0.5) * left_slope);
     (*right)[ArrayIndex(n)] =
-        primitive(n, right_k, right_j, right_i) - static_cast<Real>(0.5) * right_slope;
+        primitive(n, right_k, right_j, right_i) -
+        (static_cast<Real>(0.5) * right_slope);
   }
 
   (*left)[ArrayIndex(hydro_index::idn)] =

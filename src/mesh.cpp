@@ -5,9 +5,16 @@
 
 #include "mesh.hpp"
 
+#include "decs.hpp"
+#include "hydro.hpp"
+#include "parallel.hpp"
+
 #include <algorithm>
+#include <array>
 #include <iostream>
 #include <stdexcept>
+#include <cstddef>
+#include <utility>
 
 #include "boundary.hpp"
 #include "io.hpp"
@@ -44,8 +51,8 @@ MeshBlock::MeshBlock()
  * @param config Global simulation configuration.
  * @param parallel MPI context used for block ownership and collectives.
  */
-Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
-    : config_(config), parallel_(parallel) {
+Mesh::Mesh(SimulationConfig config, const ParallelContext* parallel)
+    : config_(std::move(config)), parallel_(parallel) {
   if (config_.nx1 % block::nx1 != 0) {
     throw std::runtime_error("nx1 must be divisible by BLOCK_NX1");
   }
@@ -70,13 +77,12 @@ Mesh::Mesh(const SimulationConfig& config, const ParallelContext* parallel)
 /** @brief Run the simulation loop and emit periodic diagnostics and outputs. */
 void Mesh::Run() {
   WriteOutput();
-  parallel_->Barrier();
-  const double start_time = parallel_->WallTime();
+  ParallelContext::Barrier();
+  const double start_time = ParallelContext::WallTime();
   bool wrote_output_after_advance = false;
-  while ((config_.max_steps < 0) || (step_ < config_.max_steps)
-          && (time_ < config_.final_time)
-          && (dt_ > static_cast<Real>(0.0))
-          ) {
+  while ((config_.max_steps < 0) ||
+         ((step_ < config_.max_steps) && (time_ < config_.final_time) &&
+          (dt_ > static_cast<Real>(0.0)))) {
     Advance();
     wrote_output_after_advance = false;
     if (parallel_->is_root()) {
@@ -99,8 +105,8 @@ void Mesh::Run() {
   if (step_ > 0 && !wrote_output_after_advance) {
     WriteOutput();
   }
-  parallel_->Barrier();
-  const double elapsed = parallel_->WallTime() - start_time;
+  ParallelContext::Barrier();
+  const double elapsed = ParallelContext::WallTime() - start_time;
   if (parallel_->is_root() && elapsed > 0.0) {
     const double active_cells =
         static_cast<double>(config_.nx1) * static_cast<double>(config_.nx2) *
@@ -118,7 +124,7 @@ void Mesh::Run() {
 void Mesh::Advance() {
   boundary::ExchangeGhostZones(this);
   const Real dt = std::min(EstimateTimestep() * config_.cfl, config_.final_time - time_);
-  dt_ = dt;  // Store the timestep for output
+  dt_ = dt;
   for (MeshBlock& block : local_blocks_) {
     block.scratch = block.conserved;
     AdvanceBlock(&block, block.conserved.ConstView(), dt, block.stage.View());
@@ -165,7 +171,8 @@ int Mesh::RankOfBlock(const std::array<int, 3>& logical) const {
 
 /** @brief Flatten logical block coordinates into a unique global block id. */
 int Mesh::GlobalIdOfBlock(const std::array<int, 3>& logical) const {
-  return logical[0] + block_counts_[0] * (logical[1] + block_counts_[1] * logical[2]);
+  return logical[0] +
+         (block_counts_[0] * (logical[1] + (block_counts_[1] * logical[2])));
 }
 
 /**
@@ -200,12 +207,12 @@ void Mesh::InitializeBlocks() {
         block.logical = logical;
         block.cell_offsets = {bi * ::block::nx1, bj * ::block::nx2, bk * ::block::nx3};
         block.dx = dx;
-        block.lower = {config_.x1min + dx[0] * static_cast<Real>(block.cell_offsets[0]),
-                       config_.x2min + dx[1] * static_cast<Real>(block.cell_offsets[1]),
-                       config_.x3min + dx[2] * static_cast<Real>(block.cell_offsets[2])};
-        block.upper = {block.lower[0] + dx[0] * static_cast<Real>(block::nx1),
-                       block.lower[1] + dx[1] * static_cast<Real>(block::nx2),
-                       block.lower[2] + dx[2] * static_cast<Real>(block::nx3)};
+        block.lower = {config_.x1min + (dx[0] * static_cast<Real>(block.cell_offsets[0])),
+                       config_.x2min + (dx[1] * static_cast<Real>(block.cell_offsets[1])),
+                       config_.x3min + (dx[2] * static_cast<Real>(block.cell_offsets[2]))};
+        block.upper = {block.lower[0] + (dx[0] * static_cast<Real>(block::nx1)),
+                       block.lower[1] + (dx[1] * static_cast<Real>(block::nx2)),
+                       block.lower[2] + (dx[2] * static_cast<Real>(block::nx3))};
         problem::InitializeBlock(config_, &block);
         gid_to_local_[gid] = local_blocks_.size();
         local_blocks_.push_back(std::move(block));
@@ -246,5 +253,5 @@ Real Mesh::EstimateTimestep() const {
   for (const MeshBlock& block : local_blocks_) {
     local_dt = std::min(local_dt, hydro::EstimateDt(block.conserved.ConstView(), block.dx));
   }
-  return parallel_->Min(local_dt);
+  return ParallelContext::Min(local_dt);
 }

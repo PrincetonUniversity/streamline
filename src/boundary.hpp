@@ -10,10 +10,13 @@
 
 #include "decs.hpp"
 
+class Mesh;
+class MeshBlock;
+
 /**
  * @brief Enumerates the six logical faces of a mesh block.
  */
-enum class Face : int {
+enum class Face : std::uint8_t {
   /** @brief Lower face normal to `x1`. */
   x1_lower = 0,
   /** @brief Upper face normal to `x1`. */
@@ -33,21 +36,21 @@ enum class Face : int {
  * @param face Logical block face.
  * @return Direction index in `[0, sim::ndim)`.
  */
-int FaceDimension(Face face);
+[[nodiscard]] int FaceDimension(Face face);
 
 /**
  * @brief Report whether a face lies on the upper side of its coordinate axis.
  * @param face Logical block face.
  * @return `true` for upper faces and `false` for lower faces.
  */
-bool FaceIsUpper(Face face);
+[[nodiscard]] bool FaceIsUpper(Face face);
 
 /**
  * @brief Return the opposing face on the same coordinate axis.
  * @param face Logical block face.
  * @return Face with the opposite orientation.
  */
-Face OppositeFace(Face face);
+[[nodiscard]] Face OppositeFace(Face face);
 
 /**
  * @brief Boundary-condition helpers for block ghost zones.

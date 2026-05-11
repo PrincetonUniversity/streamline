@@ -5,6 +5,8 @@
 
 #include "parallel.hpp"
 
+// NOLINTBEGIN(misc-include-cleaner,bugprone-casting-through-void)
+
 /** @brief Initialize MPI on demand and cache rank metadata. */
 ParallelContext::ParallelContext(int* argc, char*** argv) {
   int initialized = 0;
@@ -27,21 +29,23 @@ ParallelContext::~ParallelContext() {
 }
 
 /** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
-void ParallelContext::Barrier() const { MPI_Barrier(MPI_COMM_WORLD); }
+void ParallelContext::Barrier() { MPI_Barrier(MPI_COMM_WORLD); }
 
 /** @brief Reduce one scalar value to the global minimum. */
-Real ParallelContext::Min(const Real value) const {
+Real ParallelContext::Min(const Real value) {
   Real global = value;
   MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
   return global;
 }
 
 /** @brief Reduce one scalar value to the global maximum. */
-Real ParallelContext::Max(const Real value) const {
+Real ParallelContext::Max(const Real value) {
   Real global = value;
   MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
   return global;
 }
 
 /** @brief Query the MPI wall-clock timer. */
-double ParallelContext::WallTime() const { return MPI_Wtime(); }
+double ParallelContext::WallTime() { return MPI_Wtime(); }
+
+// NOLINTEND(misc-include-cleaner,bugprone-casting-through-void)

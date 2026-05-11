@@ -54,7 +54,7 @@ class Mesh {
    * @param config Global mesh dimensions, domain bounds, and runtime options.
    * @param parallel MPI context used for ownership and collectives.
    */
-  Mesh(const SimulationConfig& config, const ParallelContext* parallel);
+  Mesh(SimulationConfig config, const ParallelContext* parallel);
 
   /** @brief Run the full simulation until a stop condition is reached. */
   void Run();
@@ -70,49 +70,49 @@ class Mesh {
    * @param local_block_index Index into `local_blocks()`.
    * @return Const view covering active and ghost cells for that block.
    */
-  ConstStateView GetStateView(std::size_t local_block_index) const;
+  [[nodiscard]] ConstStateView GetStateView(std::size_t local_block_index) const;
 
   /** @brief Return the immutable simulation configuration. */
-  const SimulationConfig& config() const { return config_; }
+  [[nodiscard]] const SimulationConfig& config() const { return config_; }
   /** @brief Return the MPI context associated with this mesh. */
-  const ParallelContext& parallel() const { return *parallel_; }
+  [[nodiscard]] const ParallelContext& parallel() const { return *parallel_; }
   /** @brief Return the local blocks owned by the calling rank. */
-  const std::vector<MeshBlock>& local_blocks() const { return local_blocks_; }
+  [[nodiscard]] const std::vector<MeshBlock>& local_blocks() const { return local_blocks_; }
   /** @brief Return mutable local blocks owned by the calling rank. */
-  std::vector<MeshBlock>& local_blocks() { return local_blocks_; }
+  [[nodiscard]] std::vector<MeshBlock>& local_blocks() { return local_blocks_; }
   /** @brief Return the number of outputs written so far. */
-  int output_index() const { return output_index_; }
+  [[nodiscard]] int output_index() const { return output_index_; }
   /** @brief Return the current timestep count. */
-  int step() const { return step_; }
+  [[nodiscard]] int step() const { return step_; }
   /** @brief Return the current simulation time. */
-  Real time() const { return time_; }
+  [[nodiscard]] Real time() const { return time_; }
 
   /** @brief Return the global number of mesh blocks. */
-  int total_blocks() const { return total_blocks_; }
+  [[nodiscard]] int total_blocks() const { return total_blocks_; }
 
   /**
    * @brief Return the MPI rank responsible for a global block identifier.
    * @param gid Global block identifier.
    * @return Owning rank under the static modulo assignment.
    */
-  int BlockOwner(int gid) const;
+  [[nodiscard]] int BlockOwner(int gid) const;
 
   /** @brief Return the number of blocks in each logical direction. */
-  const std::array<int, 3>& block_counts() const { return block_counts_; }
+  [[nodiscard]] const std::array<int, 3>& block_counts() const { return block_counts_; }
 
   /**
    * @brief Return the owner rank of a block at logical coordinates.
    * @param logical Logical block coordinates.
    * @return Rank that owns the block.
    */
-  int RankOfBlock(const std::array<int, 3>& logical) const;
+  [[nodiscard]] int RankOfBlock(const std::array<int, 3>& logical) const;
 
   /**
    * @brief Convert logical block coordinates to a global block identifier.
    * @param logical Logical block coordinates.
    * @return Flattened global block identifier.
    */
-  int GlobalIdOfBlock(const std::array<int, 3>& logical) const;
+  [[nodiscard]] int GlobalIdOfBlock(const std::array<int, 3>& logical) const;
 
   /**
    * @brief Look up the local index of a globally identified block on this rank.
@@ -133,13 +133,14 @@ class Mesh {
    * @param dt Timestep size.
    * @param output Updated conserved state storage.
    */
-  void AdvanceBlock(MeshBlock* block, const ConstStateView& input, Real dt, StateView output);
+  static void AdvanceBlock(MeshBlock* block, const ConstStateView& input, Real dt,
+                           StateView output);
 
   /**
    * @brief Estimate the globally stable timestep over all local blocks.
    * @return Global minimum timestep after an MPI reduction.
    */
-  Real EstimateTimestep() const;
+  [[nodiscard]] Real EstimateTimestep() const;
 
   /** @brief Immutable runtime configuration copied from program startup. */
   SimulationConfig config_;

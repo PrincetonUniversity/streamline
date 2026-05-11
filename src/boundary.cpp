@@ -8,15 +8,17 @@
 #include <mpi.h>
 
 #include <array>
-#include <utility>
+#include <cstddef>
 #include <vector>
 
+#include "decs.hpp"
+#include "hydro.hpp"
 #include "mesh.hpp"
 
 namespace {
 
 /** @brief Distinct MPI message tags for each block face orientation. */
-constexpr int kFaceTags[6] = {10, 11, 12, 13, 14, 15};
+constexpr std::array<int, 6> kFaceTags = {10, 11, 12, 13, 14, 15};
 
 /**
  * @brief Metadata and buffers for one pending remote ghost-zone exchange.
@@ -31,9 +33,9 @@ struct PendingExchange {
   /** @brief Receive buffer sized for one ghost-zone plane. */
   std::vector<Real> recv_buffer;
   /** @brief Outstanding receive request handle. */
-  MPI_Request recv_request = MPI_REQUEST_NULL;
+  MPI_Request recv_request = MPI_REQUEST_NULL;  // NOLINT(bugprone-casting-through-void)
   /** @brief Outstanding send request handle. */
-  MPI_Request send_request = MPI_REQUEST_NULL;
+  MPI_Request send_request = MPI_REQUEST_NULL;  // NOLINT(bugprone-casting-through-void)
 };
 
 /**
@@ -83,7 +85,9 @@ int FacePlaneSize(const Face face) {
  * @param buffer Output linear buffer sized and filled in state-major order.
  */
 void PackFace(const MeshBlock& block, const Face face, std::vector<Real>* buffer) {
-  buffer->assign(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)), static_cast<Real>(0.0));
+  buffer->assign(static_cast<std::size_t>(sim::nvar) *
+                     static_cast<std::size_t>(FacePlaneSize(face)),
+                 static_cast<Real>(0.0));
   std::size_t cursor = 0;
   const int i_inner_begin = sim::nghost;
   const int i_inner_end = sim::nghost + ::block::nx1;
@@ -303,16 +307,22 @@ void ExchangeGhostZones(Mesh* mesh) {
       PendingExchange& exchange = pending.back();
       exchange.block = &block;
       exchange.face = face;
-      exchange.recv_buffer.resize(static_cast<std::size_t>(sim::nvar * FacePlaneSize(face)));
+      exchange.recv_buffer.resize(static_cast<std::size_t>(sim::nvar) *
+                                  static_cast<std::size_t>(FacePlaneSize(face)));
       PackFace(block, face, &exchange.send_buffer);
       const int neighbor_rank = mesh->BlockOwner(neighbor_gid);
+      // OpenMPI predefined-handle macros trigger this warning inside third-party headers.
+      // NOLINTBEGIN(bugprone-casting-through-void)
       MPI_Irecv(exchange.recv_buffer.data(), static_cast<int>(exchange.recv_buffer.size()),
                 MPI_DOUBLE, neighbor_rank,
-                neighbor_gid * 100 + kFaceTags[static_cast<int>(OppositeFace(face))],
+                (neighbor_gid * 100) +
+                    kFaceTags[ArrayIndex(static_cast<int>(OppositeFace(face)))],
                 MPI_COMM_WORLD, &exchange.recv_request);
       MPI_Isend(exchange.send_buffer.data(), static_cast<int>(exchange.send_buffer.size()),
-                MPI_DOUBLE, neighbor_rank, block.gid * 100 + kFaceTags[face_value],
+                MPI_DOUBLE, neighbor_rank,
+                (block.gid * 100) + kFaceTags[ArrayIndex(face_value)],
                 MPI_COMM_WORLD, &exchange.send_request);
+      // NOLINTEND(bugprone-casting-through-void)
     }
   }
 

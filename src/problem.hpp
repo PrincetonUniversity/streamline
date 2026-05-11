@@ -21,7 +21,7 @@ namespace problem {
  * @brief Return the problem name used in diagnostics and output metadata.
  * @return Short identifier for the active problem generator.
  */
-const char* Name();
+[[nodiscard]] const char* Name();
 
 /**
  * @brief Initialize one mesh block with problem-specific conserved variables.
@@ -42,18 +42,18 @@ namespace detail {
  * @param index Zone index including ghost-zone offsets.
  * @return Physical coordinate at the cell center.
  */
-inline Real Coordinate(const MeshBlock& block, const int dir, const int index) {
+[[nodiscard]] inline Real Coordinate(const MeshBlock& block, const int dir, const int index) {
   const int active_index = index - sim::nghost;
   return block.lower[ArrayIndex(dir)] +
-         (static_cast<Real>(active_index) + static_cast<Real>(0.5)) *
-             block.dx[ArrayIndex(dir)];
+         ((static_cast<Real>(active_index) + static_cast<Real>(0.5)) *
+          block.dx[ArrayIndex(dir)]);
 }
 
 /**
  * @brief Build a quiescent unit primitive state compatible with the active dimensionality.
  * @return Primitive state with density and pressure equal to one.
  */
-inline HydroState DefaultPrimitive() {
+[[nodiscard]] inline HydroState DefaultPrimitive() {
   HydroState primitive{};
   primitive[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
   primitive[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.0);
@@ -91,7 +91,7 @@ void InitializeCells(MeshBlock* block, Initializer&& initializer) {
         const Real y = (sim::ndim >= 2) ? Coordinate(*block, 1, j) : static_cast<Real>(0.0);
         const Real z = (sim::ndim >= 3) ? Coordinate(*block, 2, k) : static_cast<Real>(0.0);
 
-        std::forward<Initializer>(initializer)(i, j, k, x, y, z, &primitive);
+        initializer(i, j, k, x, y, z, &primitive);
 
         const HydroState conserved = hydro::PrimitiveToConserved(primitive);
         for (int n = 0; n < sim::nvar; ++n) {
