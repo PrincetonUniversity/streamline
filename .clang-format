@@ -1,4 +1,6 @@
 NamespaceIndentation: All
-AllowShortFunctionsOnASingleLine: Empty
+AllowShortFunctionsOnASingleLine: All
 Standard: c++20
 IndentWidth: 2
+ColumnLimit: 90
+UseTab: Never

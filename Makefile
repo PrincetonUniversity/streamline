@@ -1,5 +1,8 @@
 SETUP ?= settings.mk
 PYTHON ?= python3
+CLANG_FORMAT ?= clang-format
+CLANG_TIDY ?= clang-tidy
+RUFF ?= ruff
 
 ifeq ($(SETUP),settings.mk)
 SETUP_FILE := settings.mk
@@ -117,10 +120,12 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBOUNDARY_X3_LOWER=$(call boundary_code,$(IX3_BC)) \
         -DBOUNDARY_X3_UPPER=$(call boundary_code,$(OX3_BC)) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
+CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
+PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind
+.PHONY : all dirs clean test regression pybind format-check tidy clang-tidy ruff style
 
 all : dirs $(EXECUTABLE)
 
@@ -156,6 +161,31 @@ regression :
 
 pybind :
 	$(PYTHON) tools/build_pybind_module.py
+
+format-check :
+	@status=0; \
+	for file in $(CPP_STYLE_FILES); do \
+		tmp=$$(mktemp); \
+		$(CLANG_FORMAT) "$$file" > "$$tmp"; \
+		if ! diff -u "$$file" "$$tmp"; then \
+			status=1; \
+		fi; \
+		rm -f "$$tmp"; \
+	done; \
+	exit $$status
+
+tidy :
+	$(CLANG_TIDY) $(SRC_FILES) -- $(CPPFLAGS) $(CXXFLAGS) $(DEFS)
+
+clang-tidy : tidy
+
+ruff :
+	$(RUFF) check $(PY_STYLE_FILES)
+
+style :
+	$(MAKE) format-check
+	$(MAKE) tidy
+	$(MAKE) ruff
 
 clean :
 	rm -rf $(OBJ_DIR)*
