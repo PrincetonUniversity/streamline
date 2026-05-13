@@ -3,6 +3,7 @@ PYTHON ?= python3
 CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
 RUFF ?= ruff
+GIT ?= git
 
 ifeq ($(SETUP),settings.mk)
 SETUP_FILE := settings.mk
@@ -131,7 +132,7 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind format-check tidy clang-tidy ruff style
+.PHONY : all dirs clean test regression pybind format-check format-fix tidy clang-tidy ruff style
 
 all : dirs $(EXECUTABLE)
 
@@ -179,6 +180,9 @@ format-check :
 		rm -f "$$tmp"; \
 	done; \
 	exit $$status
+
+format-fix :
+	$(GIT) ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs clang-format -i
 
 tidy :
 	$(CLANG_TIDY) $(TIDY_CPP_STYLE_FILES) -- $(CPPFLAGS) $(PYBIND11_TIDY_INCLUDES) $(CXXFLAGS) $(DEFS)
