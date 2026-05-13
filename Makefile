@@ -189,9 +189,9 @@ ruff :
 	$(RUFF) check $(PY_STYLE_FILES)
 
 style :
-	$(MAKE) format-check
-	$(MAKE) tidy
 	$(MAKE) ruff
+	$(MAKE) tidy
+	$(MAKE) format-check
 
 clean :
 	rm -rf $(OBJ_DIR)*
