@@ -8,6 +8,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "decs.hpp"
+#include "hydro.hpp"
+
 namespace {
 
 HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_primitive,
@@ -31,8 +34,8 @@ HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_pri
   for (int n = 0; n < sim::nvar; ++n) {
     flux[ArrayIndex(n)] = static_cast<Real>(0.5) *
                           (flux_left[ArrayIndex(n)] + flux_right[ArrayIndex(n)] -
-                           alpha *
-                               (right_conserved[ArrayIndex(n)] - left_conserved[ArrayIndex(n)]));
+                           (alpha *
+                            (right_conserved[ArrayIndex(n)] - left_conserved[ArrayIndex(n)])));
   }
   return flux;
 }

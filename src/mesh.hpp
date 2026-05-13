@@ -7,6 +7,7 @@
 #define MESH_HPP
 
 #include <array>
+#include <cstddef>
 #include <unordered_map>
 #include <vector>
 

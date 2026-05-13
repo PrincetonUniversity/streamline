@@ -121,6 +121,12 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBOUNDARY_X3_UPPER=$(call boundary_code,$(OX3_BC)) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
 CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
+PYBIND11_TIDY_INCLUDES := $(shell $(PYTHON) -m pybind11 --includes 2>/dev/null)
+ifeq ($(strip $(PYBIND11_TIDY_INCLUDES)),)
+TIDY_CPP_STYLE_FILES := $(filter-out python_bindings/streamline_hydro_pybind.cpp,$(CPP_STYLE_FILES))
+else
+TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
+endif
 PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
@@ -175,7 +181,7 @@ format-check :
 	exit $$status
 
 tidy :
-	$(CLANG_TIDY) $(SRC_FILES) -- $(CPPFLAGS) $(CXXFLAGS) $(DEFS)
+	$(CLANG_TIDY) $(TIDY_CPP_STYLE_FILES) -- $(CPPFLAGS) $(PYBIND11_TIDY_INCLUDES) $(CXXFLAGS) $(DEFS)
 
 clang-tidy : tidy
 
