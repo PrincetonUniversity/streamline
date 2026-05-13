@@ -6,8 +6,6 @@
 #ifndef PROBLEM_HPP
 #define PROBLEM_HPP
 
-#include <utility>
-
 #include "decs.hpp"
 #include "hydro.hpp"
 #include "mesh.hpp"

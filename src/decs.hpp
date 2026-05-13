@@ -11,8 +11,6 @@
 #include <cstdint>
 #include <string>
 
-#include "stream_macros.hpp"
-
 #ifndef ConsReal
 #define ConsReal double
 #endif

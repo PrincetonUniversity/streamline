@@ -1,18 +1,20 @@
 #include <array>
+#include <cstddef>
 #include <memory>
 #include <sstream>
-#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include <pybind11/buffer_info.h>
+#include <pybind11/cast.h>
+#include <pybind11/detail/common.h>
 #include <pybind11/numpy.h>
 #include <pybind11/pybind11.h>
-#include <pybind11/stl.h>
+#include <pybind11/pytypes.h>
 
 #include "decs.hpp"
 #include "hydro.hpp"
-#include "stream_array.hpp"
 
 namespace py = pybind11;
 
@@ -25,8 +27,8 @@ class OwnedArrayView4 {
  public:
   explicit OwnedArrayView4(StateArray array) : array_(std::move(array)) {}
 
-  ConstStateView view() const { return array_.ConstView(); }
-  const Extents4& extents() const { return array_.extents(); }
+  [[nodiscard]] ConstStateView view() const { return array_.ConstView(); }
+  [[nodiscard]] const Extents4& extents() const { return array_.extents(); }
 
  private:
   StateArray array_;
@@ -73,7 +75,7 @@ Strides4 RowMajorStrides(const Extents4& extents) {
 ConstStateView NumpyToConstArrayView4(
     const py::array_t<Real, py::array::c_style | py::array::forcecast>& array) {
   const Extents4 extents = ExtentsFromArray(array);
-  return ConstStateView(array.data(), extents, RowMajorStrides(extents));
+  return {array.data(), extents, RowMajorStrides(extents)};
 }
 
 HydroState VectorToState(const std::vector<Real>& values) {
@@ -90,7 +92,7 @@ HydroState VectorToState(const std::vector<Real>& values) {
 }
 
 std::vector<Real> StateToVector(const HydroState& state) {
-  return std::vector<Real>(state.begin(), state.end());
+  return {state.begin(), state.end()};
 }
 
 py::array_t<Real> StreamArrayToNumpy(const StateArray& array) {
@@ -139,7 +141,8 @@ void ValidateHydroArrayExtents(const Extents4& extents, const std::string& argum
 
 StateArray CopyStateArrayFromNumpy(
     const py::array_t<Real, py::array::c_style | py::array::forcecast>& array,
-    const std::string&) {
+    const std::string& argument_name) {
+  (void)argument_name;
   const Extents4 extents = ExtentsFromArray(array);
   StateArray result(extents);
   Real* destination = result.data();

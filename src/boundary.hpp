@@ -6,7 +6,7 @@
 #ifndef BOUNDARY_HPP
 #define BOUNDARY_HPP
 
-#include <vector>
+#include <cstdint>
 
 #include "decs.hpp"
 
