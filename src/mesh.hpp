@@ -78,7 +78,9 @@ class Mesh {
   /** @brief Return the MPI context associated with this mesh. */
   [[nodiscard]] const ParallelContext& parallel() const { return *parallel_; }
   /** @brief Return the local blocks owned by the calling rank. */
-  [[nodiscard]] const std::vector<MeshBlock>& local_blocks() const { return local_blocks_; }
+  [[nodiscard]] const std::vector<MeshBlock>& local_blocks() const {
+    return local_blocks_;
+  }
   /** @brief Return mutable local blocks owned by the calling rank. */
   [[nodiscard]] std::vector<MeshBlock>& local_blocks() { return local_blocks_; }
   /** @brief Return the number of outputs written so far. */
