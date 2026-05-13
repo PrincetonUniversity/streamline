@@ -10,27 +10,28 @@
 
 namespace problem {
 
-/** @brief Return the identifier for the spherical blast problem. */
-const char* Name() { return "blast"; }
+  /** @brief Return the identifier for the spherical blast problem. */
+  const char* Name() { return "blast"; }
 
-/**
- * @brief Initialize a high-pressure sphere in a uniform ambient medium.
- * @param config Global simulation configuration.
- * @param block Block whose active cells are initialized.
- */
-void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
-  const Real cx = static_cast<Real>(0.5) * (config.x1min + config.x1max);
-  const Real cy = static_cast<Real>(0.5) * (config.x2min + config.x2max);
-  const Real cz = static_cast<Real>(0.5) * (config.x3min + config.x3max);
-  detail::InitializeCells(block, [&](const int, const int, const int, const Real x, const Real y,
-                                     const Real z, HydroState* primitive) {
-    const Real r2 =
-        ((x - cx) * (x - cx)) + ((y - cy) * (y - cy)) + ((z - cz) * (z - cz));
-    (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
-    (*primitive)[ArrayIndex(hydro_index::ien)] =
-        (r2 < static_cast<Real>(0.01)) ? static_cast<Real>(10.0)
-                                       : static_cast<Real>(0.1);
-  });
-}
+  /**
+   * @brief Initialize a high-pressure sphere in a uniform ambient medium.
+   * @param config Global simulation configuration.
+   * @param block Block whose active cells are initialized.
+   */
+  void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
+    const Real cx = static_cast<Real>(0.5) * (config.x1min + config.x1max);
+    const Real cy = static_cast<Real>(0.5) * (config.x2min + config.x2max);
+    const Real cz = static_cast<Real>(0.5) * (config.x3min + config.x3max);
+    detail::InitializeCells(
+        block, [&](const int, const int, const int, const Real x, const Real y,
+                   const Real z, HydroState* primitive) {
+          const Real r2 =
+              ((x - cx) * (x - cx)) + ((y - cy) * (y - cy)) + ((z - cz) * (z - cz));
+          (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
+          (*primitive)[ArrayIndex(hydro_index::ien)] = (r2 < static_cast<Real>(0.01))
+                                                           ? static_cast<Real>(10.0)
+                                                           : static_cast<Real>(0.1);
+        });
+  }
 
 }  // namespace problem

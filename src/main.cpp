@@ -17,88 +17,89 @@
 
 namespace {
 
-/**
- * @brief Compare two scalars with an absolute tolerance.
- * @param a First value.
- * @param b Second value.
- * @param tol Allowed absolute difference.
- * @return `true` when the values differ by at most `tol`.
- */
-bool NearlyEqual(const Real a, const Real b, const Real tol = static_cast<Real>(1.0e-10)) {
-  return std::abs(a - b) <= tol;
-}
-
-/**
- * @brief Parse a boundary-condition name accepted by the command line.
- * @param name Boundary-condition string.
- * @return Parsed boundary enum.
- * @throws std::runtime_error if the name is unknown.
- */
-BoundaryType ParseBoundary(const std::string& name) {
-  if (name == "periodic") {
-    return BoundaryType::periodic;
+  /**
+   * @brief Compare two scalars with an absolute tolerance.
+   * @param a First value.
+   * @param b Second value.
+   * @param tol Allowed absolute difference.
+   * @return `true` when the values differ by at most `tol`.
+   */
+  bool NearlyEqual(const Real a, const Real b,
+                   const Real tol = static_cast<Real>(1.0e-10)) {
+    return std::abs(a - b) <= tol;
   }
-  if (name == "outflow") {
-    return BoundaryType::outflow;
-  }
-  if (name == "reflecting") {
-    return BoundaryType::reflecting;
-  }
-  throw std::runtime_error("unknown boundary: " + name);
-}
 
-/**
- * @brief Execute a small correctness smoke test suite.
- * @param parallel MPI context used to coordinate diagnostics and collective operations.
- * @return `true` when all self-tests pass.
- */
-bool RunSelfTests(const ParallelContext& parallel) {
-  bool passed = true;
-
-  {
-    HydroState primitive{};
-    primitive[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
-    primitive[ArrayIndex(hydro_index::iv1)] = static_cast<Real>(0.25);
-    if constexpr (sim::ndim >= 2) {
-      primitive[ArrayIndex(hydro_index::iv2)] = static_cast<Real>(-0.1);
+  /**
+   * @brief Parse a boundary-condition name accepted by the command line.
+   * @param name Boundary-condition string.
+   * @return Parsed boundary enum.
+   * @throws std::runtime_error if the name is unknown.
+   */
+  BoundaryType ParseBoundary(const std::string& name) {
+    if (name == "periodic") {
+      return BoundaryType::periodic;
     }
-    if constexpr (sim::ndim >= 3) {
-      primitive[ArrayIndex(hydro_index::iv3)] = static_cast<Real>(0.05);
+    if (name == "outflow") {
+      return BoundaryType::outflow;
     }
-    primitive[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.5);
-    const HydroState conserved = hydro::PrimitiveToConserved(primitive);
-    const HydroState recovered = hydro::ConservedToPrimitive(conserved);
-    for (int n = 0; n < sim::nvar; ++n) {
-      passed = passed &&
-               NearlyEqual(primitive[ArrayIndex(n)], recovered[ArrayIndex(n)],
-                           static_cast<Real>(1.0e-9));
+    if (name == "reflecting") {
+      return BoundaryType::reflecting;
     }
+    throw std::runtime_error("unknown boundary: " + name);
   }
 
-  {
-    SimulationConfig config;
-    config.nx1 = block::nx1;
-    config.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
-    config.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
-    config.max_steps = 1;
-    config.output_interval = 0;
-    Mesh mesh(config, &parallel);
-    boundary::ExchangeGhostZones(&mesh);
-    const ConstStateView view = mesh.GetStateView(0);
-    passed = passed &&
-             (view(hydro_index::idn, 0, sim::nghost, 0) > static_cast<Real>(0.0));
-  }
+  /**
+   * @brief Execute a small correctness smoke test suite.
+   * @param parallel MPI context used to coordinate diagnostics and collective operations.
+   * @return `true` when all self-tests pass.
+   */
+  bool RunSelfTests(const ParallelContext& parallel) {
+    bool passed = true;
 
-  if (parallel.is_root()) {
-    std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';
+    {
+      HydroState primitive{};
+      primitive[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
+      primitive[ArrayIndex(hydro_index::iv1)] = static_cast<Real>(0.25);
+      if constexpr (sim::ndim >= 2) {
+        primitive[ArrayIndex(hydro_index::iv2)] = static_cast<Real>(-0.1);
+      }
+      if constexpr (sim::ndim >= 3) {
+        primitive[ArrayIndex(hydro_index::iv3)] = static_cast<Real>(0.05);
+      }
+      primitive[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.5);
+      const HydroState conserved = hydro::PrimitiveToConserved(primitive);
+      const HydroState recovered = hydro::ConservedToPrimitive(conserved);
+      for (int n = 0; n < sim::nvar; ++n) {
+        passed = passed && NearlyEqual(primitive[ArrayIndex(n)], recovered[ArrayIndex(n)],
+                                       static_cast<Real>(1.0e-9));
+      }
+    }
+
+    {
+      SimulationConfig config;
+      config.nx1 = block::nx1;
+      config.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
+      config.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+      config.max_steps = 1;
+      config.output_interval = 0;
+      Mesh mesh(config, &parallel);
+      boundary::ExchangeGhostZones(&mesh);
+      const ConstStateView view = mesh.GetStateView(0);
+      passed =
+          passed && (view(hydro_index::idn, 0, sim::nghost, 0) > static_cast<Real>(0.0));
+    }
+
+    if (parallel.is_root()) {
+      std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';
+    }
+    return passed;
   }
-  return passed;
-}
 
 }  // namespace
 
 /**
- * @brief Parse command-line options, optionally run self-tests, and execute the simulation.
+ * @brief Parse command-line options, optionally run self-tests, and execute the
+ * simulation.
  * @param argc Command-line argument count.
  * @param argv Command-line argument vector.
  * @return Zero on success and nonzero on self-test failure.

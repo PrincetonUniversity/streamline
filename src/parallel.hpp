@@ -37,7 +37,9 @@ class ParallelContext {
   [[nodiscard]] bool is_root() const { return rank_ == 0; }
 
   /** @brief Return the communicator used throughout the code. */
-  [[nodiscard]] static MPI_Comm comm() { return MPI_COMM_WORLD; }  // NOLINT(bugprone-casting-through-void)
+  [[nodiscard]] static MPI_Comm comm() {
+    return MPI_COMM_WORLD;
+  }  // NOLINT(bugprone-casting-through-void)
 
   /** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
   static void Barrier();

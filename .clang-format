@@ -1,3 +1,4 @@
+BasedOnStyle: Google
 NamespaceIndentation: All
 AllowShortFunctionsOnASingleLine: All
 Standard: c++20

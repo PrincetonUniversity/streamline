@@ -141,8 +141,7 @@ class StreamArray {
     extents_ = extents;
     strides_[Rank - 1] = 1;
     for (std::size_t dim = Rank - 1; dim > 0; --dim) {
-      strides_[dim - 1] =
-          strides_[dim] * static_cast<std::size_t>(extents_[dim]);
+      strides_[dim - 1] = strides_[dim] * static_cast<std::size_t>(extents_[dim]);
     }
   }
 

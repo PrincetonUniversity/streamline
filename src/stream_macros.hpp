@@ -27,7 +27,8 @@
 /** @brief Request aggressive inlining for hot helper functions. */
 #define STREAM_FORCEINLINE inline __attribute__((always_inline))
 #else
-/** @brief Fallback inline annotation when compiler-specific attributes are unavailable. */
+/** @brief Fallback inline annotation when compiler-specific attributes are unavailable.
+ */
 #define STREAM_FORCEINLINE inline
 #endif
 

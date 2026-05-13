@@ -1,6 +1,7 @@
 /**
  * @file decs.hpp
- * @brief Compile-time declarations, global configuration defaults, and shared utility types.
+ * @brief Compile-time declarations, global configuration defaults, and shared utility
+ * types.
  */
 
 #ifndef DECS_HPP
@@ -30,15 +31,15 @@ namespace eos {
 #ifndef GAMMA
 #define GAMMA (5.0 / 3.0)
 #endif
-/** @brief Ratio of specific heats. */
-constexpr Real gamma = static_cast<Real>(GAMMA);
-/** @brief `gamma - 1`, used in pressure-energy conversions. */
-constexpr Real gm1 = gamma - static_cast<Real>(1.0);
-/** @brief Multiplicative inverse of `gamma`. */
-constexpr Real inv_gamma = static_cast<Real>(1.0) / gamma;
-/** @brief Multiplicative inverse of `gamma - 1`. */
-constexpr Real inv_gm1 = static_cast<Real>(1.0) / gm1;
-static_assert(gamma > static_cast<Real>(1.0), "GAMMA must be greater than one");
+  /** @brief Ratio of specific heats. */
+  constexpr Real gamma = static_cast<Real>(GAMMA);
+  /** @brief `gamma - 1`, used in pressure-energy conversions. */
+  constexpr Real gm1 = gamma - static_cast<Real>(1.0);
+  /** @brief Multiplicative inverse of `gamma`. */
+  constexpr Real inv_gamma = static_cast<Real>(1.0) / gamma;
+  /** @brief Multiplicative inverse of `gamma - 1`. */
+  constexpr Real inv_gm1 = static_cast<Real>(1.0) / gm1;
+  static_assert(gamma > static_cast<Real>(1.0), "GAMMA must be greater than one");
 }  // namespace eos
 
 /**
@@ -48,20 +49,20 @@ namespace sim {
 #ifndef STREAM_DIM
 #define STREAM_DIM 2
 #endif
-/** @brief Number of active spatial dimensions compiled into the solver. */
-constexpr int ndim = STREAM_DIM;
-static_assert(ndim >= 1 && ndim <= 3, "STREAM_DIM must be 1, 2, or 3");
+  /** @brief Number of active spatial dimensions compiled into the solver. */
+  constexpr int ndim = STREAM_DIM;
+  static_assert(ndim >= 1 && ndim <= 3, "STREAM_DIM must be 1, 2, or 3");
 
-/** @brief Number of ghost zones stored on each side of an active extent. */
-constexpr int nghost = 2;
-/** @brief Number of primitive or conserved variables. */
-constexpr int nvar = ndim + 2;
-/** @brief Spatial reconstruction order used by face reconstruction. */
-constexpr int reconstruction_order = 2;
-/** @brief Lower bound applied to primitive pressure values. */
-constexpr Real pressure_floor = static_cast<Real>(1.0e-12);
-/** @brief Lower bound applied to mass density values. */
-constexpr Real density_floor = static_cast<Real>(1.0e-12);
+  /** @brief Number of ghost zones stored on each side of an active extent. */
+  constexpr int nghost = 2;
+  /** @brief Number of primitive or conserved variables. */
+  constexpr int nvar = ndim + 2;
+  /** @brief Spatial reconstruction order used by face reconstruction. */
+  constexpr int reconstruction_order = 2;
+  /** @brief Lower bound applied to primitive pressure values. */
+  constexpr Real pressure_floor = static_cast<Real>(1.0e-12);
+  /** @brief Lower bound applied to mass density values. */
+  constexpr Real density_floor = static_cast<Real>(1.0e-12);
 
 #ifndef SIM_NX1
 #define SIM_NX1 128
@@ -73,12 +74,12 @@ constexpr Real density_floor = static_cast<Real>(1.0e-12);
 #define SIM_NX3 32
 #endif
 
-/** @brief Default global cell count along `x1`. */
-constexpr int default_nx1 = SIM_NX1;
-/** @brief Default global cell count along `x2`, or one in lower-dimensional runs. */
-constexpr int default_nx2 = (ndim >= 2) ? SIM_NX2 : 1;
-/** @brief Default global cell count along `x3`, or one in lower-dimensional runs. */
-constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
+  /** @brief Default global cell count along `x1`. */
+  constexpr int default_nx1 = SIM_NX1;
+  /** @brief Default global cell count along `x2`, or one in lower-dimensional runs. */
+  constexpr int default_nx2 = (ndim >= 2) ? SIM_NX2 : 1;
+  /** @brief Default global cell count along `x3`, or one in lower-dimensional runs. */
+  constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
 }  // namespace sim
 
 /**
@@ -94,48 +95,48 @@ namespace block {
 #ifndef BLOCK_NX3
 #define BLOCK_NX3 32
 #endif
-/** @brief Active cells per block along `x1`. */
-constexpr int nx1 = BLOCK_NX1;
-/** @brief Active cells per block along `x2`, or one in lower-dimensional runs. */
-constexpr int nx2 = (sim::ndim >= 2) ? BLOCK_NX2 : 1;
-/** @brief Active cells per block along `x3`, or one in lower-dimensional runs. */
-constexpr int nx3 = (sim::ndim >= 3) ? BLOCK_NX3 : 1;
-/** @brief Total stored cells per block along `x1`, including ghost zones. */
-constexpr int total_nx1 = nx1 + (2 * sim::nghost);
-/** @brief Total stored cells per block along `x2`, including ghost zones. */
-constexpr int total_nx2 = (sim::ndim >= 2) ? (nx2 + (2 * sim::nghost)) : 1;
-/** @brief Total stored cells per block along `x3`, including ghost zones. */
-constexpr int total_nx3 = (sim::ndim >= 3) ? (nx3 + (2 * sim::nghost)) : 1;
+  /** @brief Active cells per block along `x1`. */
+  constexpr int nx1 = BLOCK_NX1;
+  /** @brief Active cells per block along `x2`, or one in lower-dimensional runs. */
+  constexpr int nx2 = (sim::ndim >= 2) ? BLOCK_NX2 : 1;
+  /** @brief Active cells per block along `x3`, or one in lower-dimensional runs. */
+  constexpr int nx3 = (sim::ndim >= 3) ? BLOCK_NX3 : 1;
+  /** @brief Total stored cells per block along `x1`, including ghost zones. */
+  constexpr int total_nx1 = nx1 + (2 * sim::nghost);
+  /** @brief Total stored cells per block along `x2`, including ghost zones. */
+  constexpr int total_nx2 = (sim::ndim >= 2) ? (nx2 + (2 * sim::nghost)) : 1;
+  /** @brief Total stored cells per block along `x3`, including ghost zones. */
+  constexpr int total_nx3 = (sim::ndim >= 3) ? (nx3 + (2 * sim::nghost)) : 1;
 }  // namespace block
 
 /**
  * @brief Variable-index helpers for primitive and conserved states.
  */
 namespace hydro_index {
-/** @brief Density index. */
-constexpr int idn = 0;
-/** @brief Velocity or momentum component index along `x1`. */
-constexpr int iv1 = 1;
-/** @brief Velocity or momentum component index along `x2`. */
-constexpr int iv2 = 2;
-/** @brief Velocity or momentum component index along `x3`. */
-constexpr int iv3 = 3;
-/** @brief Total energy or pressure index. */
-constexpr int ien = sim::ndim + 1;
+  /** @brief Density index. */
+  constexpr int idn = 0;
+  /** @brief Velocity or momentum component index along `x1`. */
+  constexpr int iv1 = 1;
+  /** @brief Velocity or momentum component index along `x2`. */
+  constexpr int iv2 = 2;
+  /** @brief Velocity or momentum component index along `x3`. */
+  constexpr int iv3 = 3;
+  /** @brief Total energy or pressure index. */
+  constexpr int ien = sim::ndim + 1;
 
-/**
- * @brief Return the momentum-component index for one direction.
- * @param dir Direction index.
- * @return Offset in the state vector.
- */
-constexpr int MomentumIndex(const int dir) { return dir + 1; }
+  /**
+   * @brief Return the momentum-component index for one direction.
+   * @param dir Direction index.
+   * @return Offset in the state vector.
+   */
+  constexpr int MomentumIndex(const int dir) { return dir + 1; }
 
-/**
- * @brief Return the velocity-component index for one direction.
- * @param dir Direction index.
- * @return Offset in the primitive state vector.
- */
-constexpr int VelocityIndex(const int dir) { return dir + 1; }
+  /**
+   * @brief Return the velocity-component index for one direction.
+   * @param dir Direction index.
+   * @return Offset in the primitive state vector.
+   */
+  constexpr int VelocityIndex(const int dir) { return dir + 1; }
 }  // namespace hydro_index
 
 /**
@@ -213,31 +214,37 @@ constexpr BoundaryType BoundaryFromCode(const int code) {
   return BoundaryType::reflecting;
 }
 
-static_assert(ValidBoundaryCode(BOUNDARY_X1_LOWER), "BOUNDARY_X1_LOWER must be 0, 1, or 2");
-static_assert(ValidBoundaryCode(BOUNDARY_X1_UPPER), "BOUNDARY_X1_UPPER must be 0, 1, or 2");
-static_assert(ValidBoundaryCode(BOUNDARY_X2_LOWER), "BOUNDARY_X2_LOWER must be 0, 1, or 2");
-static_assert(ValidBoundaryCode(BOUNDARY_X2_UPPER), "BOUNDARY_X2_UPPER must be 0, 1, or 2");
-static_assert(ValidBoundaryCode(BOUNDARY_X3_LOWER), "BOUNDARY_X3_LOWER must be 0, 1, or 2");
-static_assert(ValidBoundaryCode(BOUNDARY_X3_UPPER), "BOUNDARY_X3_UPPER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X1_LOWER),
+              "BOUNDARY_X1_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X1_UPPER),
+              "BOUNDARY_X1_UPPER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X2_LOWER),
+              "BOUNDARY_X2_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X2_UPPER),
+              "BOUNDARY_X2_UPPER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X3_LOWER),
+              "BOUNDARY_X3_LOWER must be 0, 1, or 2");
+static_assert(ValidBoundaryCode(BOUNDARY_X3_UPPER),
+              "BOUNDARY_X3_UPPER must be 0, 1, or 2");
 
 /**
  * @brief Default domain extents and end time compiled into the binary.
  */
 namespace domain {
-/** @brief Default lower coordinate bound along `x1`. */
-constexpr Real x1min = static_cast<Real>(DOMAIN_X1_MIN);
-/** @brief Default upper coordinate bound along `x1`. */
-constexpr Real x1max = static_cast<Real>(DOMAIN_X1_MAX);
-/** @brief Default lower coordinate bound along `x2`. */
-constexpr Real x2min = static_cast<Real>(DOMAIN_X2_MIN);
-/** @brief Default upper coordinate bound along `x2`. */
-constexpr Real x2max = static_cast<Real>(DOMAIN_X2_MAX);
-/** @brief Default lower coordinate bound along `x3`. */
-constexpr Real x3min = static_cast<Real>(DOMAIN_X3_MIN);
-/** @brief Default upper coordinate bound along `x3`. */
-constexpr Real x3max = static_cast<Real>(DOMAIN_X3_MAX);
-/** @brief Default final simulation time. */
-constexpr Real tend = static_cast<Real>(SIM_TEND);
+  /** @brief Default lower coordinate bound along `x1`. */
+  constexpr Real x1min = static_cast<Real>(DOMAIN_X1_MIN);
+  /** @brief Default upper coordinate bound along `x1`. */
+  constexpr Real x1max = static_cast<Real>(DOMAIN_X1_MAX);
+  /** @brief Default lower coordinate bound along `x2`. */
+  constexpr Real x2min = static_cast<Real>(DOMAIN_X2_MIN);
+  /** @brief Default upper coordinate bound along `x2`. */
+  constexpr Real x2max = static_cast<Real>(DOMAIN_X2_MAX);
+  /** @brief Default lower coordinate bound along `x3`. */
+  constexpr Real x3min = static_cast<Real>(DOMAIN_X3_MIN);
+  /** @brief Default upper coordinate bound along `x3`. */
+  constexpr Real x3max = static_cast<Real>(DOMAIN_X3_MAX);
+  /** @brief Default final simulation time. */
+  constexpr Real tend = static_cast<Real>(SIM_TEND);
 }  // namespace domain
 
 /**
@@ -280,7 +287,8 @@ struct SimulationConfig {
   Real cfl = static_cast<Real>(0.4);
   /** @brief Final simulation time. */
   Real final_time = domain::tend;
-  /** @brief Optional hard stop on the number of timesteps; negative disables the limit. */
+  /** @brief Optional hard stop on the number of timesteps; negative disables the limit.
+   */
   int max_steps = -1;
   /** @brief Output cadence in timesteps; zero disables periodic output. */
   int output_interval = 16;

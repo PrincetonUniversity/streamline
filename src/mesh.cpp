@@ -5,35 +5,35 @@
 
 #include "mesh.hpp"
 
-#include "decs.hpp"
-#include "hydro.hpp"
-#include "parallel.hpp"
-
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <iostream>
 #include <stdexcept>
-#include <cstddef>
 #include <utility>
 
 #include "boundary.hpp"
+#include "decs.hpp"
+#include "hydro.hpp"
 #include "io.hpp"
+#include "parallel.hpp"
 #include "problem.hpp"
 
 namespace {
 
-/**
- * @brief Compute global cell widths from the runtime configuration.
- * @param config Simulation configuration.
- * @return Cell spacing along each coordinate direction.
- */
-std::array<Real, 3> ComputeDx(const SimulationConfig& config) {
-  return {(config.x1max - config.x1min) / static_cast<Real>(config.nx1),
-          (sim::ndim >= 2) ? (config.x2max - config.x2min) / static_cast<Real>(config.nx2)
-                           : static_cast<Real>(1.0),
-          (sim::ndim >= 3) ? (config.x3max - config.x3min) / static_cast<Real>(config.nx3)
-                           : static_cast<Real>(1.0)};
-}
+  /**
+   * @brief Compute global cell widths from the runtime configuration.
+   * @param config Simulation configuration.
+   * @return Cell spacing along each coordinate direction.
+   */
+  std::array<Real, 3> ComputeDx(const SimulationConfig& config) {
+    return {
+        (config.x1max - config.x1min) / static_cast<Real>(config.nx1),
+        (sim::ndim >= 2) ? (config.x2max - config.x2min) / static_cast<Real>(config.nx2)
+                         : static_cast<Real>(1.0),
+        (sim::ndim >= 3) ? (config.x3max - config.x3min) / static_cast<Real>(config.nx3)
+                         : static_cast<Real>(1.0)};
+  }
 
 }  // namespace
 
@@ -42,9 +42,11 @@ MeshBlock::MeshBlock()
     : conserved({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
       stage({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
       scratch({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
-      fluxes{StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
-             StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
-             StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1})} {}
+      fluxes{
+          StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+          StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1}),
+          StateArray({sim::nvar, block::total_nx3, block::total_nx2, block::total_nx1})} {
+}
 
 /**
  * @brief Construct the mesh decomposition and initialize locally owned blocks.
@@ -108,9 +110,9 @@ void Mesh::Run() {
   ParallelContext::Barrier();
   const double elapsed = ParallelContext::WallTime() - start_time;
   if (parallel_->is_root() && elapsed > 0.0) {
-    const double active_cells =
-        static_cast<double>(config_.nx1) * static_cast<double>(config_.nx2) *
-        static_cast<double>(config_.nx3);
+    const double active_cells = static_cast<double>(config_.nx1) *
+                                static_cast<double>(config_.nx2) *
+                                static_cast<double>(config_.nx3);
     const double zone_cycles = active_cells * static_cast<double>(step_);
     const double zone_cycles_per_second = zone_cycles / elapsed;
     const double zone_cycles_per_second_per_rank =
@@ -138,9 +140,9 @@ void Mesh::Advance() {
       for (int k = 0; k < ::block::total_nx3; ++k) {
         for (int j = 0; j < ::block::total_nx2; ++j) {
           for (int i = 0; i < ::block::total_nx1; ++i) {
-            block.conserved(n, k, j, i) = static_cast<Real>(0.5) *
-                                          (block.scratch(n, k, j, i) +
-                                           block.stage(n, k, j, i));
+            block.conserved(n, k, j, i) =
+                static_cast<Real>(0.5) *
+                (block.scratch(n, k, j, i) + block.stage(n, k, j, i));
           }
         }
       }
@@ -171,8 +173,7 @@ int Mesh::RankOfBlock(const std::array<int, 3>& logical) const {
 
 /** @brief Flatten logical block coordinates into a unique global block id. */
 int Mesh::GlobalIdOfBlock(const std::array<int, 3>& logical) const {
-  return logical[0] +
-         (block_counts_[0] * (logical[1] + (block_counts_[1] * logical[2])));
+  return logical[0] + (block_counts_[0] * (logical[1] + (block_counts_[1] * logical[2])));
 }
 
 /**
@@ -207,9 +208,10 @@ void Mesh::InitializeBlocks() {
         block.logical = logical;
         block.cell_offsets = {bi * ::block::nx1, bj * ::block::nx2, bk * ::block::nx3};
         block.dx = dx;
-        block.lower = {config_.x1min + (dx[0] * static_cast<Real>(block.cell_offsets[0])),
-                       config_.x2min + (dx[1] * static_cast<Real>(block.cell_offsets[1])),
-                       config_.x3min + (dx[2] * static_cast<Real>(block.cell_offsets[2]))};
+        block.lower = {
+            config_.x1min + (dx[0] * static_cast<Real>(block.cell_offsets[0])),
+            config_.x2min + (dx[1] * static_cast<Real>(block.cell_offsets[1])),
+            config_.x3min + (dx[2] * static_cast<Real>(block.cell_offsets[2]))};
         block.upper = {block.lower[0] + (dx[0] * static_cast<Real>(block::nx1)),
                        block.lower[1] + (dx[1] * static_cast<Real>(block::nx2)),
                        block.lower[2] + (dx[2] * static_cast<Real>(block::nx3))};
@@ -251,7 +253,8 @@ void Mesh::AdvanceBlock(MeshBlock* block, const ConstStateView& input, const Rea
 Real Mesh::EstimateTimestep() const {
   Real local_dt = static_cast<Real>(1.0e30);
   for (const MeshBlock& block : local_blocks_) {
-    local_dt = std::min(local_dt, hydro::EstimateDt(block.conserved.ConstView(), block.dx));
+    local_dt =
+        std::min(local_dt, hydro::EstimateDt(block.conserved.ConstView(), block.dx));
   }
   return ParallelContext::Min(local_dt);
 }
