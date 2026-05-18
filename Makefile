@@ -132,7 +132,7 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind format-check format-fix tidy clang-tidy ruff style
+.PHONY : all dirs clean test regression pybind format-check format-fix tidy clang-tidy ruff style full-test test-all
 
 all : dirs $(EXECUTABLE)
 
@@ -196,6 +196,10 @@ style :
 	$(MAKE) ruff
 	$(MAKE) tidy
 	$(MAKE) format-check
+
+full-test : all test regression pybind style
+
+test-all : full-test
 
 clean :
 	rm -rf $(OBJ_DIR)*
