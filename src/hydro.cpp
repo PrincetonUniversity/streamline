@@ -9,6 +9,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 #include "decs.hpp"
 #include "flux/flux.hpp"
@@ -129,6 +130,22 @@ namespace {
 
 namespace hydro {
 
+  namespace {
+
+    [[nodiscard]] Real CheckedSoundSpeed(const HydroState& primitive) {
+      const Real density = primitive[ArrayIndex(hydro_index::idn)];
+      const Real pressure = primitive[ArrayIndex(hydro_index::ien)];
+      if (!std::isfinite(density) || density <= static_cast<Real>(0.0)) {
+        throw std::runtime_error("sound speed requires positive finite density");
+      }
+      if (!std::isfinite(pressure) || pressure < static_cast<Real>(0.0)) {
+        throw std::runtime_error("sound speed requires finite non-negative pressure");
+      }
+      return std::sqrt(eos::gamma * pressure / density);
+    }
+
+  }  // namespace
+
   /** @brief Convert primitive variables to conserved variables with floor enforcement. */
   HydroState PrimitiveToConserved(const HydroState& primitive) {
     HydroState conserved{};
@@ -154,8 +171,11 @@ namespace hydro {
   /** @brief Convert conserved variables to primitive variables with floor enforcement. */
   HydroState ConservedToPrimitive(const HydroState& conserved) {
     HydroState primitive{};
-    const Real density =
-        std::max(conserved[ArrayIndex(hydro_index::idn)], sim::density_floor);
+    const Real conserved_density = conserved[ArrayIndex(hydro_index::idn)];
+    if (!std::isfinite(conserved_density)) {
+      throw std::runtime_error("conserved density must be finite");
+    }
+    const Real density = std::max(conserved_density, sim::density_floor);
     Real kinetic = static_cast<Real>(0.0);
 
     primitive[ArrayIndex(hydro_index::idn)] = density;
@@ -166,10 +186,21 @@ namespace hydro {
       kinetic += static_cast<Real>(0.5) * density * primitive[ArrayIndex(velocity)] *
                  primitive[ArrayIndex(velocity)];
     }
+    if (!std::isfinite(kinetic)) {
+      throw std::runtime_error("conserved state produced non-finite kinetic energy");
+    }
+
+    const Real total_energy = conserved[ArrayIndex(hydro_index::ien)];
+    const Real internal_energy = total_energy - kinetic;
+    if (!std::isfinite(total_energy) || !std::isfinite(internal_energy)) {
+      throw std::runtime_error("conserved state produced non-finite internal energy");
+    }
+    if (internal_energy < static_cast<Real>(0.0)) {
+      throw std::runtime_error("conserved state has negative internal energy");
+    }
 
     primitive[ArrayIndex(hydro_index::ien)] =
-        std::max((conserved[ArrayIndex(hydro_index::ien)] - kinetic) * eos::gm1,
-                 sim::pressure_floor);
+        std::max(internal_energy * eos::gm1, sim::pressure_floor);
     return primitive;
   }
 
@@ -262,6 +293,14 @@ namespace hydro {
                                 (static_cast<Real>(0.5) * right_slope);
     }
 
+    if (!std::isfinite((*left)[ArrayIndex(hydro_index::idn)]) ||
+        !std::isfinite((*right)[ArrayIndex(hydro_index::idn)])) {
+      throw std::runtime_error("reconstruction produced non-finite density");
+    }
+    if (!std::isfinite((*left)[ArrayIndex(hydro_index::ien)]) ||
+        !std::isfinite((*right)[ArrayIndex(hydro_index::ien)])) {
+      throw std::runtime_error("reconstruction produced non-finite pressure");
+    }
     (*left)[ArrayIndex(hydro_index::idn)] =
         std::max((*left)[ArrayIndex(hydro_index::idn)], sim::density_floor);
     (*right)[ArrayIndex(hydro_index::idn)] =
@@ -386,9 +425,7 @@ namespace hydro {
             state[ArrayIndex(n)] = conserved(n, k, j, i);
           }
           const HydroState primitive = ConservedToPrimitive(state);
-          const Real sound_speed =
-              std::sqrt(eos::gamma * primitive[ArrayIndex(hydro_index::ien)] /
-                        primitive[ArrayIndex(hydro_index::idn)]);
+          const Real sound_speed = CheckedSoundSpeed(primitive);
           Real inv_dt =
               (std::abs(primitive[ArrayIndex(hydro_index::iv1)]) + sound_speed) / dx[0];
           if constexpr (sim::ndim >= 2) {
@@ -399,9 +436,14 @@ namespace hydro {
             inv_dt +=
                 (std::abs(primitive[ArrayIndex(hydro_index::iv3)]) + sound_speed) / dx[2];
           }
-          min_dt = std::min(min_dt, static_cast<Real>(1.0) / inv_dt);
+          if (inv_dt > static_cast<Real>(0.0)) {
+            min_dt = std::min(min_dt, static_cast<Real>(1.0) / inv_dt);
+          }
         }
       }
+    }
+    if (!std::isfinite(min_dt)) {
+      throw std::runtime_error("failed to estimate a finite timestep");
     }
     return min_dt;
   }

@@ -98,6 +98,25 @@ class StreamlineHydroBindingsTest(unittest.TestCase):
         dt = hydro.estimate_dt(conserved, [0.1, 0.1, 0.1])
         self.assertGreater(dt, 0.0)
 
+    def test_conserved_to_primitive_rejects_negative_internal_energy(self) -> None:
+        conserved = [0.0] * hydro.nvar
+        conserved[hydro.hydro_index["idn"]] = 1.0
+        conserved[hydro.hydro_index["iv1"]] = 2.0
+        if hydro.ndim >= 2:
+            conserved[hydro.hydro_index["iv2"]] = 1.0
+        if hydro.ndim >= 3:
+            conserved[hydro.hydro_index["iv3"]] = 1.0
+        conserved[hydro.hydro_index["ien"]] = 0.1
+        with self.assertRaises(RuntimeError):
+            hydro.conserved_to_primitive(conserved)
+
+    def test_interface_flux_rejects_zero_density(self) -> None:
+        left = self.make_primitive_state()
+        right = self.make_primitive_state()
+        left[hydro.hydro_index["idn"]] = 0.0
+        with self.assertRaises(RuntimeError):
+            hydro.interface_flux(left, right, 0)
+
     def test_array_round_trip(self) -> None:
         array = np.arange(
             hydro.nvar * hydro.total_nx3 * hydro.total_nx2 * hydro.total_nx1,

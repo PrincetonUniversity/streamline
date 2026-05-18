@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdio>
+#include <stdexcept>
 #include <string>
 
 #include "decs.hpp"
@@ -21,6 +22,19 @@
 
 namespace {
 
+  [[nodiscard]] hid_t CheckedHid(const hid_t id, const char* operation) {
+    if (id < 0) {
+      throw std::runtime_error(std::string(operation) + " failed");
+    }
+    return id;
+  }
+
+  void CheckedHerr(const herr_t status, const char* operation) {
+    if (status < 0) {
+      throw std::runtime_error(std::string(operation) + " failed");
+    }
+  }
+
   /**
    * @brief Write an integer scalar attribute to an HDF5 object.
    * @param object HDF5 object handle.
@@ -28,12 +42,13 @@ namespace {
    * @param value Integer value to store.
    */
   void WriteScalarAttribute(hid_t object, const char* name, const int value) {
-    const hid_t dataspace = H5Screate(H5S_SCALAR);
-    const hid_t attribute =
-        H5Acreate2(object, name, H5T_NATIVE_INT, dataspace, H5P_DEFAULT, H5P_DEFAULT);
-    H5Awrite(attribute, H5T_NATIVE_INT, &value);
-    H5Aclose(attribute);
-    H5Sclose(dataspace);
+    const hid_t dataspace = CheckedHid(H5Screate(H5S_SCALAR), "H5Screate(scalar int)");
+    const hid_t attribute = CheckedHid(
+        H5Acreate2(object, name, H5T_NATIVE_INT, dataspace, H5P_DEFAULT, H5P_DEFAULT),
+        "H5Acreate2(int)");
+    CheckedHerr(H5Awrite(attribute, H5T_NATIVE_INT, &value), "H5Awrite(int)");
+    CheckedHerr(H5Aclose(attribute), "H5Aclose(int)");
+    CheckedHerr(H5Sclose(dataspace), "H5Sclose(scalar int)");
   }
 
   /**
@@ -43,12 +58,13 @@ namespace {
    * @param value Scalar value to store.
    */
   void WriteScalarAttribute(hid_t object, const char* name, const Real value) {
-    const hid_t dataspace = H5Screate(H5S_SCALAR);
-    const hid_t attribute =
-        H5Acreate2(object, name, H5T_NATIVE_DOUBLE, dataspace, H5P_DEFAULT, H5P_DEFAULT);
-    H5Awrite(attribute, H5T_NATIVE_DOUBLE, &value);
-    H5Aclose(attribute);
-    H5Sclose(dataspace);
+    const hid_t dataspace = CheckedHid(H5Screate(H5S_SCALAR), "H5Screate(scalar real)");
+    const hid_t attribute = CheckedHid(
+        H5Acreate2(object, name, H5T_NATIVE_DOUBLE, dataspace, H5P_DEFAULT, H5P_DEFAULT),
+        "H5Acreate2(real)");
+    CheckedHerr(H5Awrite(attribute, H5T_NATIVE_DOUBLE, &value), "H5Awrite(real)");
+    CheckedHerr(H5Aclose(attribute), "H5Aclose(real)");
+    CheckedHerr(H5Sclose(dataspace), "H5Sclose(scalar real)");
   }
 
   /**
@@ -58,15 +74,16 @@ namespace {
    * @param value String value to store.
    */
   void WriteStringAttribute(hid_t object, const char* name, const std::string& value) {
-    const hid_t datatype = H5Tcopy(H5T_C_S1);
-    H5Tset_size(datatype, value.size());
-    const hid_t dataspace = H5Screate(H5S_SCALAR);
-    const hid_t attribute =
-        H5Acreate2(object, name, datatype, dataspace, H5P_DEFAULT, H5P_DEFAULT);
-    H5Awrite(attribute, datatype, value.c_str());
-    H5Aclose(attribute);
-    H5Sclose(dataspace);
-    H5Tclose(datatype);
+    const hid_t datatype = CheckedHid(H5Tcopy(H5T_C_S1), "H5Tcopy(string)");
+    CheckedHerr(H5Tset_size(datatype, value.size()), "H5Tset_size");
+    const hid_t dataspace = CheckedHid(H5Screate(H5S_SCALAR), "H5Screate(string)");
+    const hid_t attribute = CheckedHid(
+        H5Acreate2(object, name, datatype, dataspace, H5P_DEFAULT, H5P_DEFAULT),
+        "H5Acreate2(string)");
+    CheckedHerr(H5Awrite(attribute, datatype, value.c_str()), "H5Awrite(string)");
+    CheckedHerr(H5Aclose(attribute), "H5Aclose(string)");
+    CheckedHerr(H5Sclose(dataspace), "H5Sclose(string)");
+    CheckedHerr(H5Tclose(datatype), "H5Tclose(string)");
   }
 
   /**
@@ -152,15 +169,19 @@ namespace io {
     std::snprintf(filename.data(), filename.size(), "%s_out%04d.h5", prefix.c_str(),
                   output_index);
 
-    const hid_t file_access = H5Pcreate(H5P_FILE_ACCESS);
-    H5Pset_fapl_mpio(file_access, ParallelContext::comm(), MPI_INFO_NULL);
-    H5Pset_all_coll_metadata_ops(file_access, true);
-    H5Pset_coll_metadata_write(file_access, true);
+    const hid_t file_access =
+        CheckedHid(H5Pcreate(H5P_FILE_ACCESS), "H5Pcreate(file access)");
+    CheckedHerr(H5Pset_fapl_mpio(file_access, ParallelContext::comm(), MPI_INFO_NULL),
+                "H5Pset_fapl_mpio");
+    CheckedHerr(H5Pset_all_coll_metadata_ops(file_access, true),
+                "H5Pset_all_coll_metadata_ops");
+    CheckedHerr(H5Pset_coll_metadata_write(file_access, true),
+                "H5Pset_coll_metadata_write");
 
     ParallelContext::Barrier();
-    const hid_t file =
-        H5Fcreate(filename.data(), H5F_ACC_TRUNC, H5P_DEFAULT, file_access);
-    H5Pclose(file_access);
+    const hid_t file = CheckedHid(
+        H5Fcreate(filename.data(), H5F_ACC_TRUNC, H5P_DEFAULT, file_access), "H5Fcreate");
+    CheckedHerr(H5Pclose(file_access), "H5Pclose(file access)");
 
     WriteScalarAttribute(file, "stream_dim", sim::ndim);
     WriteScalarAttribute(file, "nvar", sim::nvar);
@@ -171,9 +192,11 @@ namespace io {
     WriteStringAttribute(file, "flux", hydro::FluxName());
 
     const hid_t blocks_group =
-        H5Gcreate2(file, "/blocks", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
-    const hid_t dataset_xfer = H5Pcreate(H5P_DATASET_XFER);
-    H5Pset_dxpl_mpio(dataset_xfer, H5FD_MPIO_COLLECTIVE);
+        CheckedHid(H5Gcreate2(file, "/blocks", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT),
+                   "H5Gcreate2(/blocks)");
+    const hid_t dataset_xfer =
+        CheckedHid(H5Pcreate(H5P_DATASET_XFER), "H5Pcreate(dataset xfer)");
+    CheckedHerr(H5Pset_dxpl_mpio(dataset_xfer, H5FD_MPIO_COLLECTIVE), "H5Pset_dxpl_mpio");
 
     const std::array<Real, 3> dx = ComputeCellSpacing(mesh);
     std::array<hsize_t, 4> dims = {static_cast<hsize_t>(sim::nvar),
@@ -191,14 +214,18 @@ namespace io {
 
           std::array<char, 64> group_name{};
           std::snprintf(group_name.data(), group_name.size(), "block_%04d", gid);
-          const hid_t block_group = H5Gcreate2(blocks_group, group_name.data(),
-                                               H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+          const hid_t block_group =
+              CheckedHid(H5Gcreate2(blocks_group, group_name.data(), H5P_DEFAULT,
+                                    H5P_DEFAULT, H5P_DEFAULT),
+                         "H5Gcreate2(block)");
           WriteBlockMetadata(block_group, gid, logical, lower, upper);
 
-          const hid_t dataspace = H5Screate_simple(4, dims.data(), nullptr);
+          const hid_t dataspace =
+              CheckedHid(H5Screate_simple(4, dims.data(), nullptr), "H5Screate_simple");
           const hid_t dataset =
-              H5Dcreate2(block_group, "conserved", H5T_NATIVE_DOUBLE, dataspace,
-                         H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT);
+              CheckedHid(H5Dcreate2(block_group, "conserved", H5T_NATIVE_DOUBLE,
+                                    dataspace, H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT),
+                         "H5Dcreate2(conserved)");
 
           std::size_t local_index = 0;
           const bool has_local_block = mesh.LookupLocalBlock(gid, &local_index);
@@ -206,31 +233,33 @@ namespace io {
                                    ? mesh.local_blocks().at(local_index).conserved.data()
                                    : nullptr;
 
-          hid_t file_space = H5Dget_space(dataset);
-          hid_t mem_space = H5Screate_simple(4, dims.data(), nullptr);
+          hid_t file_space = CheckedHid(H5Dget_space(dataset), "H5Dget_space");
+          hid_t mem_space = CheckedHid(H5Screate_simple(4, dims.data(), nullptr),
+                                       "H5Screate_simple(mem)");
           if (has_local_block) {
-            H5Sselect_all(file_space);
-            H5Sselect_all(mem_space);
+            CheckedHerr(H5Sselect_all(file_space), "H5Sselect_all(file)");
+            CheckedHerr(H5Sselect_all(mem_space), "H5Sselect_all(mem)");
           } else {
-            H5Sselect_none(file_space);
-            H5Sselect_none(mem_space);
+            CheckedHerr(H5Sselect_none(file_space), "H5Sselect_none(file)");
+            CheckedHerr(H5Sselect_none(mem_space), "H5Sselect_none(mem)");
           }
-          H5Dwrite(dataset, H5T_NATIVE_DOUBLE, mem_space, file_space, dataset_xfer,
-                   buffer);
+          CheckedHerr(H5Dwrite(dataset, H5T_NATIVE_DOUBLE, mem_space, file_space,
+                               dataset_xfer, buffer),
+                      "H5Dwrite");
 
-          H5Sclose(mem_space);
-          H5Sclose(file_space);
-          H5Dclose(dataset);
-          H5Sclose(dataspace);
-          H5Gclose(block_group);
+          CheckedHerr(H5Sclose(mem_space), "H5Sclose(mem)");
+          CheckedHerr(H5Sclose(file_space), "H5Sclose(file)");
+          CheckedHerr(H5Dclose(dataset), "H5Dclose");
+          CheckedHerr(H5Sclose(dataspace), "H5Sclose(dataspace)");
+          CheckedHerr(H5Gclose(block_group), "H5Gclose(block)");
         }
       }
     }
 
-    H5Pclose(dataset_xfer);
-    H5Gclose(blocks_group);
+    CheckedHerr(H5Pclose(dataset_xfer), "H5Pclose(dataset xfer)");
+    CheckedHerr(H5Gclose(blocks_group), "H5Gclose(/blocks)");
     ParallelContext::Barrier();
-    H5Fclose(file);
+    CheckedHerr(H5Fclose(file), "H5Fclose");
   }
 
 }  // namespace io

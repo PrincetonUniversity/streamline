@@ -5,12 +5,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include "decs.hpp"
 #include "flux/flux.hpp"
 #include "hydro.hpp"
 
 namespace {
+
+  [[nodiscard]] Real CheckedSoundSpeed(const Real density, const Real pressure) {
+    if (!std::isfinite(density) || density <= static_cast<Real>(0.0)) {
+      throw std::runtime_error("HLLC flux requires positive finite density");
+    }
+    if (!std::isfinite(pressure) || pressure < static_cast<Real>(0.0)) {
+      throw std::runtime_error("HLLC flux requires finite non-negative pressure");
+    }
+    return std::sqrt(eos::gamma * pressure / density);
+  }
 
   [[nodiscard]] HydroState HllcFlux(const HydroState& left_primitive,
                                     const HydroState& right_primitive, const int dir) {
@@ -22,15 +33,14 @@ namespace {
         hydro::flux::FluxFromPrimitive(right_primitive, right_conserved, dir);
 
     const int ivn = hydro_index::VelocityIndex(dir);
-    const int imn = hydro_index::MomentumIndex(dir);
     const Real rho_l = left_primitive[ArrayIndex(hydro_index::idn)];
     const Real rho_r = right_primitive[ArrayIndex(hydro_index::idn)];
     const Real p_l = left_primitive[ArrayIndex(hydro_index::ien)];
     const Real p_r = right_primitive[ArrayIndex(hydro_index::ien)];
     const Real u_l = left_primitive[ArrayIndex(ivn)];
     const Real u_r = right_primitive[ArrayIndex(ivn)];
-    const Real c_l = std::sqrt(eos::gamma * p_l / rho_l);
-    const Real c_r = std::sqrt(eos::gamma * p_r / rho_r);
+    const Real c_l = CheckedSoundSpeed(rho_l, p_l);
+    const Real c_r = CheckedSoundSpeed(rho_r, p_r);
     const Real s_l = std::min(u_l - c_l, u_r - c_r);
     const Real s_r = std::max(u_l + c_l, u_r + c_r);
 
@@ -41,9 +51,13 @@ namespace {
       return flux_right;
     }
 
+    const Real denominator = (rho_l * (s_l - u_l)) - (rho_r * (s_r - u_r));
+    if (denominator == static_cast<Real>(0.0) || !std::isfinite(denominator)) {
+      throw std::runtime_error("HLLC contact-wave denominator is zero or non-finite");
+    }
     const Real s_m =
         (p_r - p_l + (rho_l * u_l * (s_l - u_l)) - (rho_r * u_r * (s_r - u_r))) /
-        ((rho_l * (s_l - u_l)) - (rho_r * (s_r - u_r)));
+        denominator;
 
     auto star_state = [&](const HydroState& primitive, const HydroState& conserved,
                           const Real wave_speed) {
@@ -87,7 +101,6 @@ namespace {
       }
     }
 
-    flux[ArrayIndex(imn)] += static_cast<Real>(0.0);
     return flux;
   }
 

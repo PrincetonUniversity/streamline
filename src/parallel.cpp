@@ -5,7 +5,27 @@
 
 #include "parallel.hpp"
 
+#include <array>
+#include <stdexcept>
+#include <string>
+
 // NOLINTBEGIN(misc-include-cleaner,bugprone-casting-through-void)
+
+namespace {
+
+  void CheckMpi(const int error_code, const char* operation) {
+    if (error_code == MPI_SUCCESS) {
+      return;
+    }
+    std::array<char, MPI_MAX_ERROR_STRING> message{};
+    int message_length = 0;
+    MPI_Error_string(error_code, message.data(), &message_length);
+    throw std::runtime_error(
+        std::string(operation) + " failed: " +
+        std::string(message.data(), static_cast<std::size_t>(message_length)));
+  }
+
+}  // namespace
 
 /** @brief Initialize MPI on demand and cache rank metadata. */
 ParallelContext::ParallelContext(int* argc, char*** argv) {
@@ -34,14 +54,16 @@ void ParallelContext::Barrier() { MPI_Barrier(MPI_COMM_WORLD); }
 /** @brief Reduce one scalar value to the global minimum. */
 Real ParallelContext::Min(const Real value) {
   Real global = value;
-  MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD);
+  CheckMpi(MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MIN, MPI_COMM_WORLD),
+           "MPI_Allreduce(MPI_MIN)");
   return global;
 }
 
 /** @brief Reduce one scalar value to the global maximum. */
 Real ParallelContext::Max(const Real value) {
   Real global = value;
-  MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD);
+  CheckMpi(MPI_Allreduce(&value, &global, 1, MPI_DOUBLE, MPI_MAX, MPI_COMM_WORLD),
+           "MPI_Allreduce(MPI_MAX)");
   return global;
 }
 

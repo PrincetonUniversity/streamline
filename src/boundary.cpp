@@ -9,6 +9,8 @@
 
 #include <array>
 #include <cstddef>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "decs.hpp"
@@ -19,6 +21,25 @@ namespace {
 
   /** @brief Distinct MPI message tags for each block face orientation. */
   constexpr std::array<int, 6> kFaceTags = {10, 11, 12, 13, 14, 15};
+
+  int FacePlaneSize(Face face);
+
+  void CheckMpi(const int error_code, const char* operation) {
+    if (error_code == MPI_SUCCESS) {
+      return;
+    }
+    std::array<char, MPI_MAX_ERROR_STRING> message{};
+    int message_length = 0;
+    MPI_Error_string(error_code, message.data(), &message_length);
+    throw std::runtime_error(
+        std::string(operation) + " failed: " +
+        std::string(message.data(), static_cast<std::size_t>(message_length)));
+  }
+
+  [[nodiscard]] std::size_t FaceBufferSize(const Face face) {
+    return static_cast<std::size_t>(sim::nvar) *
+           static_cast<std::size_t>(FacePlaneSize(face));
+  }
 
   /**
    * @brief Metadata and buffers for one pending remote ghost-zone exchange.
@@ -73,9 +94,9 @@ namespace {
       return sim::nghost * block::total_nx2 * block::total_nx3;
     }
     if (FaceDimension(face) == 1) {
-      return sim::nghost * block::total_nx1 * block::total_nx3;
+      return sim::nghost * block::nx1 * block::total_nx3;
     }
-    return sim::nghost * block::total_nx1 * block::total_nx2;
+    return sim::nghost * block::nx1 * block::nx2;
   }
 
   /**
@@ -85,9 +106,8 @@ namespace {
    * @param buffer Output linear buffer sized and filled in state-major order.
    */
   void PackFace(const MeshBlock& block, const Face face, std::vector<Real>* buffer) {
-    buffer->assign(static_cast<std::size_t>(sim::nvar) *
-                       static_cast<std::size_t>(FacePlaneSize(face)),
-                   static_cast<Real>(0.0));
+    const std::size_t expected_size = FaceBufferSize(face);
+    buffer->assign(expected_size, static_cast<Real>(0.0));
     std::size_t cursor = 0;
     const int i_inner_begin = sim::nghost;
     const int i_inner_end = sim::nghost + ::block::nx1;
@@ -103,6 +123,9 @@ namespace {
           for (int j = 0; j < ::block::total_nx2; ++j) {
             for (int offset = 0; offset < sim::nghost; ++offset) {
               const int i = i0 + offset;
+              if (cursor >= expected_size) {
+                throw std::runtime_error("PackFace buffer overflow");
+              }
               (*buffer)[cursor++] = block.conserved(n, k, j, i);
             }
           }
@@ -113,6 +136,9 @@ namespace {
           for (int offset = 0; offset < sim::nghost; ++offset) {
             const int j = j0 + offset;
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
+              if (cursor >= expected_size) {
+                throw std::runtime_error("PackFace buffer overflow");
+              }
               (*buffer)[cursor++] = block.conserved(n, k, j, i);
             }
           }
@@ -123,11 +149,17 @@ namespace {
           const int k = k0 + offset;
           for (int j = j_inner_begin; j < j_inner_end; ++j) {
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
+              if (cursor >= expected_size) {
+                throw std::runtime_error("PackFace buffer overflow");
+              }
               (*buffer)[cursor++] = block.conserved(n, k, j, i);
             }
           }
         }
       }
+    }
+    if (cursor != expected_size) {
+      throw std::runtime_error("PackFace wrote an unexpected number of elements");
     }
   }
 
@@ -138,6 +170,10 @@ namespace {
    * @param buffer Received linear data in the order produced by `PackFace`.
    */
   void UnpackFace(MeshBlock* block, const Face face, const std::vector<Real>& buffer) {
+    const std::size_t expected_size = FaceBufferSize(face);
+    if (buffer.size() != expected_size) {
+      throw std::runtime_error("UnpackFace received an unexpected buffer size");
+    }
     std::size_t cursor = 0;
     const int i_inner_begin = sim::nghost;
     const int i_inner_end = sim::nghost + ::block::nx1;
@@ -152,6 +188,9 @@ namespace {
         for (int k = 0; k < ::block::total_nx3; ++k) {
           for (int j = 0; j < ::block::total_nx2; ++j) {
             for (int offset = 0; offset < sim::nghost; ++offset) {
+              if (cursor >= expected_size) {
+                throw std::runtime_error("UnpackFace buffer overflow");
+              }
               block->conserved(n, k, j, i0 + offset) = buffer[cursor++];
             }
           }
@@ -161,6 +200,9 @@ namespace {
         for (int k = 0; k < ::block::total_nx3; ++k) {
           for (int offset = 0; offset < sim::nghost; ++offset) {
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
+              if (cursor >= expected_size) {
+                throw std::runtime_error("UnpackFace buffer overflow");
+              }
               block->conserved(n, k, j0 + offset, i) = buffer[cursor++];
             }
           }
@@ -170,11 +212,17 @@ namespace {
         for (int offset = 0; offset < sim::nghost; ++offset) {
           for (int j = j_inner_begin; j < j_inner_end; ++j) {
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
+              if (cursor >= expected_size) {
+                throw std::runtime_error("UnpackFace buffer overflow");
+              }
               block->conserved(n, k0 + offset, j, i) = buffer[cursor++];
             }
           }
         }
       }
+    }
+    if (cursor != expected_size) {
+      throw std::runtime_error("UnpackFace consumed an unexpected number of elements");
     }
   }
 
@@ -219,6 +267,9 @@ namespace boundary {
           for (int j = 0; j < ::block::total_nx2; ++j) {
             for (int offset = 0; offset < sim::nghost; ++offset) {
               const int dest = upper ? (i_inner_end + offset) : offset;
+              if (upper && (i_inner_end - 1 - offset) < i_inner_begin) {
+                throw std::runtime_error("reflecting x1 boundary source index underflow");
+              }
               const int src =
                   upper ? (i_inner_end - 1 - offset) : (i_inner_begin + offset);
               block->conserved(n, k, j, dest) = block->conserved(n, k, j, src);
@@ -233,6 +284,9 @@ namespace boundary {
         for (int k = 0; k < ::block::total_nx3; ++k) {
           for (int offset = 0; offset < sim::nghost; ++offset) {
             const int dest = upper ? (j_inner_end + offset) : offset;
+            if (upper && (j_inner_end - 1 - offset) < j_inner_begin) {
+              throw std::runtime_error("reflecting x2 boundary source index underflow");
+            }
             const int src = upper ? (j_inner_end - 1 - offset) : (j_inner_begin + offset);
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
               block->conserved(n, k, dest, i) = block->conserved(n, k, src, i);
@@ -246,6 +300,9 @@ namespace boundary {
       } else if constexpr (sim::ndim >= 3) {
         for (int offset = 0; offset < sim::nghost; ++offset) {
           const int dest = upper ? (k_inner_end + offset) : offset;
+          if (upper && (k_inner_end - 1 - offset) < k_inner_begin) {
+            throw std::runtime_error("reflecting x3 boundary source index underflow");
+          }
           const int src = upper ? (k_inner_end - 1 - offset) : (k_inner_begin + offset);
           for (int j = j_inner_begin; j < j_inner_end; ++j) {
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
@@ -319,23 +376,27 @@ namespace boundary {
         const int neighbor_rank = mesh->BlockOwner(neighbor_gid);
         // OpenMPI predefined-handle macros trigger this warning inside third-party
         // headers. NOLINTBEGIN(bugprone-casting-through-void)
-        MPI_Irecv(exchange.recv_buffer.data(),
-                  static_cast<int>(exchange.recv_buffer.size()), MPI_DOUBLE,
-                  neighbor_rank,
-                  (neighbor_gid * 100) +
-                      kFaceTags[ArrayIndex(static_cast<int>(OppositeFace(face)))],
-                  MPI_COMM_WORLD, &exchange.recv_request);
-        MPI_Isend(exchange.send_buffer.data(),
-                  static_cast<int>(exchange.send_buffer.size()), MPI_DOUBLE,
-                  neighbor_rank, (block.gid * 100) + kFaceTags[ArrayIndex(face_value)],
-                  MPI_COMM_WORLD, &exchange.send_request);
+        CheckMpi(
+            MPI_Irecv(exchange.recv_buffer.data(),
+                      static_cast<int>(exchange.recv_buffer.size()), MPI_DOUBLE,
+                      neighbor_rank,
+                      (neighbor_gid * 100) +
+                          kFaceTags[ArrayIndex(static_cast<int>(OppositeFace(face)))],
+                      MPI_COMM_WORLD, &exchange.recv_request),
+            "MPI_Irecv");
+        CheckMpi(MPI_Isend(exchange.send_buffer.data(),
+                           static_cast<int>(exchange.send_buffer.size()), MPI_DOUBLE,
+                           neighbor_rank,
+                           (block.gid * 100) + kFaceTags[ArrayIndex(face_value)],
+                           MPI_COMM_WORLD, &exchange.send_request),
+                 "MPI_Isend");
         // NOLINTEND(bugprone-casting-through-void)
       }
     }
 
     for (PendingExchange& exchange : pending) {
-      MPI_Wait(&exchange.recv_request, MPI_STATUS_IGNORE);
-      MPI_Wait(&exchange.send_request, MPI_STATUS_IGNORE);
+      CheckMpi(MPI_Wait(&exchange.recv_request, MPI_STATUS_IGNORE), "MPI_Wait(recv)");
+      CheckMpi(MPI_Wait(&exchange.send_request, MPI_STATUS_IGNORE), "MPI_Wait(send)");
       UnpackFace(exchange.block, exchange.face, exchange.recv_buffer);
     }
   }

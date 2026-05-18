@@ -155,7 +155,7 @@ void Mesh::Advance() {
 /** @brief Write the current mesh state and advance the output counter. */
 void Mesh::WriteOutput() const {
   io::WriteMesh(*this, config_.output_prefix, output_index_);
-  ++const_cast<Mesh*>(this)->output_index_;
+  ++output_index_;
 }
 
 /** @brief Return a read-only view of one local block's conserved storage. */

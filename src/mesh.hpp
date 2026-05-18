@@ -160,7 +160,7 @@ class Mesh {
   /** @brief Current timestep counter. */
   int step_ = 0;
   /** @brief Next output sequence number. */
-  int output_index_ = 0;
+  mutable int output_index_ = 0;
   /** @brief Current simulation time. */
   Real time_ = static_cast<Real>(0.0);
   /** @brief Most recently accepted timestep. */
