@@ -5,12 +5,23 @@
 
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 #include "decs.hpp"
 #include "flux/flux.hpp"
 #include "hydro.hpp"
 
 namespace {
+
+  [[nodiscard]] Real CheckedSoundSpeed(const Real density, const Real pressure) {
+    if (!std::isfinite(density) || density <= static_cast<Real>(0.0)) {
+      throw std::runtime_error("LLF flux requires positive finite density");
+    }
+    if (!std::isfinite(pressure) || pressure < static_cast<Real>(0.0)) {
+      throw std::runtime_error("LLF flux requires finite non-negative pressure");
+    }
+    return std::sqrt(eos::gamma * pressure / density);
+  }
 
   HydroState LlfFlux(const HydroState& left_primitive, const HydroState& right_primitive,
                      const int dir) {
@@ -22,11 +33,10 @@ namespace {
         hydro::flux::FluxFromPrimitive(right_primitive, right_conserved, dir);
 
     const int ivn = hydro_index::VelocityIndex(dir);
-    const Real c_l = std::sqrt(eos::gamma * left_primitive[ArrayIndex(hydro_index::ien)] /
-                               left_primitive[ArrayIndex(hydro_index::idn)]);
-    const Real c_r =
-        std::sqrt(eos::gamma * right_primitive[ArrayIndex(hydro_index::ien)] /
-                  right_primitive[ArrayIndex(hydro_index::idn)]);
+    const Real c_l = CheckedSoundSpeed(left_primitive[ArrayIndex(hydro_index::idn)],
+                                       left_primitive[ArrayIndex(hydro_index::ien)]);
+    const Real c_r = CheckedSoundSpeed(right_primitive[ArrayIndex(hydro_index::idn)],
+                                       right_primitive[ArrayIndex(hydro_index::ien)]);
     const Real alpha = std::max(std::abs(left_primitive[ArrayIndex(ivn)]) + c_l,
                                 std::abs(right_primitive[ArrayIndex(ivn)]) + c_r);
 

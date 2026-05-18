@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -11,7 +12,8 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[4]
 REGRESSION_ROOT = REPO_ROOT / "tests" / "regression"
 INPUTS_DIR = REPO_ROOT / "inputs"
-SETTINGS_PATH = REPO_ROOT / "settings.mk"
+SETTINGS_PATH = REGRESSION_ROOT / "settings.mk"
+DEFAULT_SETTINGS_PATH = REPO_ROOT / "settings.mk"
 BIN_DIR = REGRESSION_ROOT / "bin"
 OBJ_DIR = REGRESSION_ROOT / "obj"
 TMP_DIR = REGRESSION_ROOT / "tmp"
@@ -24,6 +26,8 @@ except ModuleNotFoundError as exc:  # pragma: no cover - environment-dependent
 
 
 def read_settings_text() -> str:
+    if not SETTINGS_PATH.exists():
+        return DEFAULT_SETTINGS_PATH.read_text(encoding="utf-8")
     return SETTINGS_PATH.read_text(encoding="utf-8")
 
 
@@ -39,6 +43,7 @@ def reset_runtime_dirs() -> None:
     BIN_DIR.mkdir(parents=True, exist_ok=True)
     OBJ_DIR.mkdir(parents=True, exist_ok=True)
     TMP_DIR.mkdir(parents=True, exist_ok=True)
+    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
 def clean_runtime_dirs() -> None:
@@ -121,6 +126,7 @@ def set_setting(key: str, value: str) -> None:
 def make_args(*extra: str) -> list[str]:
     return [
         "make",
+        f"SETUP={SETTINGS_PATH}",
         f"EXE_DIR={BIN_DIR}/",
         f"OBJ_DIR={OBJ_DIR}/",
         *extra,
@@ -128,11 +134,16 @@ def make_args(*extra: str) -> list[str]:
 
 
 def run_command(*args: str) -> str:
+    env = dict(os.environ)
+    env.pop("MAKEFLAGS", None)
+    env.pop("MFLAGS", None)
+    env.pop("MAKELEVEL", None)
     completed = subprocess.run(
         args,
         cwd=REPO_ROOT,
         check=True,
         capture_output=True,
+        env=env,
         text=True,
     )
     return completed.stdout + completed.stderr
