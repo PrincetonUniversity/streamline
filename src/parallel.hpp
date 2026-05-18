@@ -38,8 +38,12 @@ class ParallelContext {
 
   /** @brief Return the communicator used throughout the code. */
   [[nodiscard]] static MPI_Comm comm() {
+#ifdef OPEN_MPI
+    return reinterpret_cast<MPI_Comm>(&ompi_mpi_comm_world);
+#else
     return MPI_COMM_WORLD;
-  }  // NOLINT(bugprone-casting-through-void)
+#endif
+  }
 
   /** @brief Synchronize all ranks in `MPI_COMM_WORLD`. */
   static void Barrier();
