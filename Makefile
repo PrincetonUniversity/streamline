@@ -132,7 +132,7 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind format-check format-fix tidy clang-tidy ruff style full-test test-all
+.PHONY : all dirs clean test regression pybind pybind-test format-check format-fix tidy clang-tidy ruff style full-test test-all
 
 all : dirs $(EXECUTABLE)
 
@@ -169,6 +169,9 @@ regression :
 pybind :
 	$(PYTHON) tools/build_pybind_module.py
 
+pybind-test : pybind
+	$(PYTHON) -m unittest discover -s tests/python -p 'test_*.py' -q
+
 format-check :
 	@status=0; \
 	for file in $(CPP_STYLE_FILES); do \
@@ -182,7 +185,7 @@ format-check :
 	exit $$status
 
 format-fix :
-	$(GIT) ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs clang-format -i
+	$(GIT) ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs $(CLANG_FORMAT) -i
 
 tidy :
 	$(CLANG_TIDY) $(TIDY_CPP_STYLE_FILES) -- $(CPPFLAGS) $(PYBIND11_TIDY_INCLUDES) $(CXXFLAGS) $(DEFS)
@@ -197,7 +200,7 @@ style :
 	$(MAKE) tidy
 	$(MAKE) format-check
 
-full-test : all test regression pybind style
+full-test : all test regression pybind-test style
 
 test-all : full-test
 
