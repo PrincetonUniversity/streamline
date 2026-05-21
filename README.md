@@ -1,0 +1,196 @@
+# streamline
+
+`streamline` is a block-structured C++20 hydrodynamics solver (largly inspired by `Athena++`) with MPI parallelism, HDF5 output, optional Python bindings, and a small regression-test harness.
+
+## License
+
+This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
+
+## Features
+
+- MPI-parallel structured-mesh hydro solver
+- Compile-time selection of problem generator, dimensionality, block size, and flux solver
+- HDF5 snapshot output
+- pybind11 module for hydro-focused Python tests and tooling
+- Regression tests and lightweight self-tests
+- Doxygen API documentation
+
+## Requirements
+
+- C++20-capable MPI compiler, exposed as `mpicxx`
+- HDF5 with MPI support, with `h5c++` available on `PATH`
+- `make`
+- Python 3.11+
+
+Useful optional tools:
+
+- `clang-format`
+- `clang-tidy`
+- `ruff`
+- `doxygen`
+- `pybind11`, `numpy`, `h5py`, `matplotlib`
+
+Python tooling dependencies are listed in [pyproject.toml](pyproject.toml).
+
+## Build
+
+The build is driven by `Makefile` plus a selected settings file. By default, `make` reads `settings.mk`. You can also point `SETUP` at one of the presets in `inputs/`.
+
+Build with the default configuration:
+
+```bash
+make
+```
+
+Build with a preset:
+
+```bash
+make SETUP=inputs/sod.mk
+make SETUP=linear_wave
+```
+
+Key compile-time settings come from the selected `.mk` file:
+
+- `PROBLEM_FILE`
+- `FLUX_SOLVER`
+- `STREAM_DIM`
+- `SIM_NX*`
+- `BLOCK_NX*`
+- boundary conditions and domain extents
+
+The executable is written to `bin/streamline`.
+
+## Run
+
+Run under MPI as usual for your environment. A minimal example:
+
+```bash
+mpiexec -n 2 bin/streamline
+```
+
+Useful runtime flags:
+
+- `--final-time <value>`
+- `--max-steps <value>`
+- `--output-interval <value>`
+- `--output-prefix <prefix>`
+- `--x1-boundary <periodic|outflow|reflecting>`
+- `--x2-boundary <periodic|outflow|reflecting>`
+- `--x3-boundary <periodic|outflow|reflecting>`
+- `--self-test`
+
+Example:
+
+```bash
+mpiexec -n 2 bin/streamline --final-time 0.01 --x1-boundary periodic --output-prefix outputs/sod
+```
+
+## Presets
+
+Problem presets live in `inputs/`, including:
+
+- `sod`
+- `blast`
+- `blast_wave`
+- `carbuncle`
+- `kelvin_helmholtz`
+- `linear_wave`
+- `uniform`
+
+For example:
+
+```bash
+make SETUP=blast
+mpiexec -n 4 bin/streamline
+```
+
+## Testing
+
+Run the built-in smoke tests:
+
+```bash
+make test
+```
+
+Run regression tests:
+
+```bash
+make regression
+python tests/regression/run_tests.py
+python tests/regression/run_tests.py hydro
+```
+
+Run Python binding tests:
+
+```bash
+make pybind-test
+```
+
+Run everything the repo currently wires together:
+
+```bash
+make full-test
+```
+
+## Python Bindings
+
+The repository includes a local pybind11 extension for hydro-focused routines and array conversions.
+
+Build the module:
+
+```bash
+make pybind
+```
+
+or
+
+```bash
+python tools/build_pybind_module.py
+```
+
+The built extension is written under `build/pybind11/`. More detail is in [docs/python_bindings.md](docs/python_bindings.md).
+
+## Documentation
+
+Generate API docs with Doxygen:
+
+```bash
+doxygen Doxyfile
+```
+
+The generated output goes under `docs/build/doxygen/`. Warnings are written to:
+
+- [docs/build/doxygen/doxygen-warnings.log](docs/build/doxygen/doxygen-warnings.log)
+
+## Style
+
+Style checks are wired through the `Makefile`:
+
+```bash
+make style
+```
+
+That currently runs:
+
+- `ruff`
+- `clang-tidy`
+- `clang-format` in check mode
+
+Documentation style follows one specific Doxygen rule in this repo:
+
+- Put the authoritative Doxygen block on the out-of-line definition in the `.cpp` file when a function is implemented there.
+- Do not duplicate `@param` or `@return` Doxygen blocks on both the declaration and definition for the same symbol.
+- If the implementation file owns the Doxygen block, keep the header declaration undecorated or limited to non-Doxygen comments.
+
+This avoids duplicate parameter warnings from Doxygen while keeping the detailed API comment next to the implementation.
+
+## Repository Layout
+
+- `src/`: solver source
+- `src/flux/`: flux solver implementations
+- `src/pgen/`: problem generators
+- `inputs/`: build-time preset configurations
+- `tests/regression/`: regression harness
+- `tests/python/`: Python binding tests
+- `tools/`: build and visualization utilities
+- `docs/`: project documentation
