@@ -22,11 +22,6 @@ namespace problem {
    */
   [[nodiscard]] const char* Name();
 
-  /**
-   * @brief Initialize one mesh block with problem-specific conserved variables.
-   * @param config Global simulation configuration.
-   * @param block Block whose active zones will be initialized.
-   */
   void InitializeBlock(const SimulationConfig& config, MeshBlock* block);
 
   /**

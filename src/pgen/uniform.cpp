@@ -15,6 +15,7 @@ namespace problem {
 
   /**
    * @brief Initialize a spatially uniform primitive state across the block.
+   * @param config Global simulation configuration.
    * @param block Block whose active cells are initialized.
    */
   void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {

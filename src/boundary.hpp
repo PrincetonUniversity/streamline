@@ -57,27 +57,10 @@ enum class Face : std::uint8_t {
  */
 namespace boundary {
 
-  /**
-   * @brief Fill one ghost-zone layer set from a physical boundary condition.
-   * @param block Block whose ghost cells are updated in place.
-   * @param face Exterior face being filled.
-   * @param type Physical boundary condition to apply.
-   */
   void FillPhysicalBoundary(MeshBlock* block, Face face, BoundaryType type);
 
-  /**
-   * @brief Copy ghost data from a neighboring block on the same MPI rank.
-   * @param destination Block receiving ghost-zone values on the specified face.
-   * @param face Destination face to fill.
-   * @param source Neighbor block that owns the interior values.
-   */
   void CopyLocalNeighbor(MeshBlock* destination, Face face, const MeshBlock& source);
 
-  /**
-   * @brief Exchange ghost-zone data for every local block.
-   * @param mesh Mesh whose local blocks will be synchronized with local or remote
-   * neighbors.
-   */
   void ExchangeGhostZones(Mesh* mesh);
 
 }  // namespace boundary

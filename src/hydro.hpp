@@ -65,58 +65,19 @@ namespace hydro {
   [[nodiscard]] HydroState InterfaceFlux(const HydroState& left, const HydroState& right,
                                          int dir);
 
-  /**
-   * @brief Reconstruct left and right primitive states at one face.
-   * @param primitive Primitive-state view that includes ghost zones.
-   * @param dir Coordinate direction normal to the face.
-   * @param k Face index along `x3` or owning cell index in lower-dimensional runs.
-   * @param j Face index along `x2` or owning cell index in one-dimensional runs.
-   * @param i_face Face index along the normal direction.
-   * @param left Output primitive state on the lower side of the face.
-   * @param right Output primitive state on the upper side of the face.
-   */
   void ReconstructFaces(const ConstStateView& primitive, int dir, int k, int j,
                         int i_face, HydroState* left, HydroState* right);
 
-  /**
-   * @brief Compute conserved-variable fluxes on `x1` faces.
-   * @param conserved Conserved state view that includes ghost zones.
-   * @param flux Output face-centered flux storage.
-   */
   void ComputeFluxX1(const ConstStateView& conserved, StateView flux);
 
-  /**
-   * @brief Compute conserved-variable fluxes on `x2` faces.
-   * @param conserved Conserved state view that includes ghost zones.
-   * @param flux Output face-centered flux storage.
-   */
   void ComputeFluxX2(const ConstStateView& conserved, StateView flux);
 
-  /**
-   * @brief Compute conserved-variable fluxes on `x3` faces.
-   * @param conserved Conserved state view that includes ghost zones.
-   * @param flux Output face-centered flux storage.
-   */
   void ComputeFluxX3(const ConstStateView& conserved, StateView flux);
 
-  /**
-   * @brief Apply the flux divergence to produce an updated conserved state.
-   * @param conserved Input conserved state view.
-   * @param fluxes Directional flux views ordered as `x1`, `x2`, `x3`.
-   * @param dx Cell widths for each coordinate direction.
-   * @param dt Timestep size.
-   * @param updated Output storage for the updated active zones.
-   */
   void UpdateConserved(const ConstStateView& conserved,
                        const std::array<ConstStateView, 3>& fluxes,
                        const std::array<Real, 3>& dx, Real dt, StateView updated);
 
-  /**
-   * @brief Estimate a stable timestep from the local CFL wave-speed limit.
-   * @param conserved Conserved state view that includes ghost zones.
-   * @param dx Cell widths for each coordinate direction.
-   * @return Minimum stable timestep over active cells in the block.
-   */
   [[nodiscard]] Real EstimateDt(const ConstStateView& conserved,
                                 const std::array<Real, 3>& dx);
 
