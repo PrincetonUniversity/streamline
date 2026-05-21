@@ -50,11 +50,6 @@ struct MeshBlock {
  */
 class Mesh {
  public:
-  /**
-   * @brief Construct a mesh decomposition for the provided global configuration.
-   * @param config Global mesh dimensions, domain bounds, and runtime options.
-   * @param parallel MPI context used for ownership and collectives.
-   */
   Mesh(SimulationConfig config, const ParallelContext* parallel);
 
   /** @brief Run the full simulation until a stop condition is reached. */
@@ -117,25 +112,12 @@ class Mesh {
    */
   [[nodiscard]] int GlobalIdOfBlock(const std::array<int, 3>& logical) const;
 
-  /**
-   * @brief Look up the local index of a globally identified block on this rank.
-   * @param gid Global block identifier.
-   * @param local_index Output local index when the block is present.
-   * @return `true` when the block is owned locally.
-   */
   bool LookupLocalBlock(int gid, std::size_t* local_index) const;
 
  private:
   /** @brief Allocate and initialize all blocks owned by the calling rank. */
   void InitializeBlocks();
 
-  /**
-   * @brief Advance one block by a single flux-divergence update.
-   * @param block Block that provides reusable flux work arrays.
-   * @param input Conserved state used to compute face fluxes.
-   * @param dt Timestep size.
-   * @param output Updated conserved state storage.
-   */
   static void AdvanceBlock(MeshBlock* block, const ConstStateView& input, Real dt,
                            StateView output);
 
