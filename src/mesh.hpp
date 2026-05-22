@@ -68,24 +68,48 @@ class Mesh {
    */
   [[nodiscard]] ConstStateView GetStateView(std::size_t local_block_index) const;
 
-  /** @brief Return the immutable simulation configuration. */
+  /**
+   * @brief Return the immutable simulation configuration.
+   * @return Configuration captured at mesh construction time.
+   */
   [[nodiscard]] const SimulationConfig& config() const { return config_; }
-  /** @brief Return the MPI context associated with this mesh. */
+  /**
+   * @brief Return the MPI context associated with this mesh.
+   * @return Non-owning reference to the communicator wrapper used by the mesh.
+   */
   [[nodiscard]] const ParallelContext& parallel() const { return *parallel_; }
-  /** @brief Return the local blocks owned by the calling rank. */
+  /**
+   * @brief Return the local blocks owned by the calling rank.
+   * @return Immutable vector of rank-local mesh blocks.
+   */
   [[nodiscard]] const std::vector<MeshBlock>& local_blocks() const {
     return local_blocks_;
   }
-  /** @brief Return mutable local blocks owned by the calling rank. */
+  /**
+   * @brief Return mutable local blocks owned by the calling rank.
+   * @return Mutable vector of rank-local mesh blocks.
+   */
   [[nodiscard]] std::vector<MeshBlock>& local_blocks() { return local_blocks_; }
-  /** @brief Return the number of outputs written so far. */
+  /**
+   * @brief Return the number of outputs written so far.
+   * @return Zero-based count of completed output writes.
+   */
   [[nodiscard]] int output_index() const { return output_index_; }
-  /** @brief Return the current timestep count. */
+  /**
+   * @brief Return the current timestep count.
+   * @return Number of accepted timesteps.
+   */
   [[nodiscard]] int step() const { return step_; }
-  /** @brief Return the current simulation time. */
+  /**
+   * @brief Return the current simulation time.
+   * @return Physical time associated with the current mesh state.
+   */
   [[nodiscard]] Real time() const { return time_; }
 
-  /** @brief Return the global number of mesh blocks. */
+  /**
+   * @brief Return the global number of mesh blocks.
+   * @return Total block count across all ranks.
+   */
   [[nodiscard]] int total_blocks() const { return total_blocks_; }
 
   /**
@@ -95,7 +119,10 @@ class Mesh {
    */
   [[nodiscard]] int BlockOwner(int gid) const;
 
-  /** @brief Return the number of blocks in each logical direction. */
+  /**
+   * @brief Return the number of blocks in each logical direction.
+   * @return Immutable array of logical block counts along `x1`, `x2`, and `x3`.
+   */
   [[nodiscard]] const std::array<int, 3>& block_counts() const { return block_counts_; }
 
   /**

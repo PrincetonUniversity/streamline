@@ -155,12 +155,20 @@ The built extension is written under `build/pybind11/`. More detail is in [docs/
 Generate API docs with Doxygen:
 
 ```bash
-doxygen Doxyfile
+make docs
 ```
 
 The generated output goes under `docs/build/doxygen/`. Warnings are written to:
 
 - [docs/build/doxygen/doxygen-warnings.log](docs/build/doxygen/doxygen-warnings.log)
+
+Enforce documentation coverage in CI or local checks with:
+
+```bash
+make docs-check
+```
+
+`docs-check` fails when Doxygen reports undocumented symbols, incomplete parameter or return documentation, undocumented enum values, or other documentation errors.
 
 ## Style
 
@@ -183,6 +191,13 @@ Documentation style follows one specific Doxygen rule in this repo:
 - If the implementation file owns the Doxygen block, keep the header declaration undecorated or limited to non-Doxygen comments.
 
 This avoids duplicate parameter warnings from Doxygen while keeping the detailed API comment next to the implementation.
+
+To keep Doxygen coverage healthy in this repo:
+
+- Document every public type, function, enum, and enum value exposed from `src/*.hpp`.
+- Add `@param` and `@return` tags whenever they apply.
+- Keep file-level `@brief` comments on source and header files.
+- Document nontrivial internal helpers in `.cpp` files when they encode algorithmic behavior or invariants.
 
 ## Repository Layout
 

@@ -38,11 +38,20 @@ class ArrayView {
   ArrayView(T* data, const extent_type& extents, const stride_type& strides)
       : data_(data), extents_(extents), strides_(strides) {}
 
-  /** @brief Return the underlying data pointer. */
+  /**
+   * @brief Return the underlying data pointer.
+   * @return Pointer to the first element in the viewed storage.
+   */
   [[nodiscard]] T* data() const { return data_; }
-  /** @brief Return the logical extents for each dimension. */
+  /**
+   * @brief Return the logical extents for each dimension.
+   * @return Immutable rank-sized extent array.
+   */
   [[nodiscard]] const extent_type& extents() const { return extents_; }
-  /** @brief Return the row-major strides for each dimension. */
+  /**
+   * @brief Return the row-major strides for each dimension.
+   * @return Immutable rank-sized stride array in elements.
+   */
   [[nodiscard]] const stride_type& strides() const { return strides_; }
 
   /**
@@ -92,10 +101,17 @@ class StreamArray {
    */
   explicit StreamArray(const extent_type& extents) { Resize(extents); }
 
-  /** @brief Deep-copy constructor. */
+  /**
+   * @brief Deep-copy constructor.
+   * @param other Source array whose contents and metadata are copied.
+   */
   StreamArray(const StreamArray& other) { CopyFrom(other); }
 
-  /** @brief Deep-copy assignment operator. */
+  /**
+   * @brief Deep-copy assignment operator.
+   * @param other Source array whose contents and metadata are copied.
+   * @return Reference to this array after assignment.
+   */
   StreamArray& operator=(const StreamArray& other) {
     if (this != &other) {
       CopyFrom(other);
@@ -103,10 +119,17 @@ class StreamArray {
     return *this;
   }
 
-  /** @brief Move constructor. */
+  /**
+   * @brief Move constructor.
+   * @param other Source array whose storage ownership is transferred.
+   */
   StreamArray(StreamArray&& other) noexcept { MoveFrom(std::move(other)); }
 
-  /** @brief Move assignment operator. */
+  /**
+   * @brief Move assignment operator.
+   * @param other Source array whose storage ownership is transferred.
+   * @return Reference to this array after assignment.
+   */
   StreamArray& operator=(StreamArray&& other) noexcept {
     if (this != &other) {
       delete[] data_;
@@ -175,23 +198,41 @@ class StreamArray {
     }
   }
 
-  /** @brief Return a mutable view over the entire array. */
+  /**
+   * @brief Return a mutable view over the entire array.
+   * @return Non-owning view spanning the full allocation.
+   */
   [[nodiscard]] ArrayView<T, Rank> View() {
     return ArrayView<T, Rank>(data_, extents_, strides_);
   }
 
-  /** @brief Return a read-only view over the entire array. */
+  /**
+   * @brief Return a read-only view over the entire array.
+   * @return Non-owning const view spanning the full allocation.
+   */
   [[nodiscard]] ArrayView<const T, Rank> ConstView() const {
     return ArrayView<const T, Rank>(data_, extents_, strides_);
   }
 
-  /** @brief Return the logical extents for each dimension. */
+  /**
+   * @brief Return the logical extents for each dimension.
+   * @return Immutable rank-sized extent array.
+   */
   [[nodiscard]] const extent_type& extents() const { return extents_; }
-  /** @brief Return the total number of stored elements. */
+  /**
+   * @brief Return the total number of stored elements.
+   * @return Element count in the contiguous allocation.
+   */
   [[nodiscard]] std::size_t size() const { return size_; }
-  /** @brief Return a mutable pointer to the contiguous storage. */
+  /**
+   * @brief Return a mutable pointer to the contiguous storage.
+   * @return Pointer to the first owned element, or `nullptr` for an empty array.
+   */
   [[nodiscard]] T* data() { return data_; }
-  /** @brief Return a read-only pointer to the contiguous storage. */
+  /**
+   * @brief Return a read-only pointer to the contiguous storage.
+   * @return Pointer to the first owned element, or `nullptr` for an empty array.
+   */
   [[nodiscard]] const T* data() const { return data_; }
 
  private:

@@ -27,16 +27,28 @@ class ParallelContext {
   /** @brief Finalize MPI if this object initialized it. */
   ~ParallelContext();
 
-  /** @brief Return the calling rank in `MPI_COMM_WORLD`. */
+  /**
+   * @brief Return the calling rank in `MPI_COMM_WORLD`.
+   * @return Cached rank value for the calling process.
+   */
   [[nodiscard]] int rank() const { return rank_; }
 
-  /** @brief Return the size of `MPI_COMM_WORLD`. */
+  /**
+   * @brief Return the size of `MPI_COMM_WORLD`.
+   * @return Cached communicator size.
+   */
   [[nodiscard]] int size() const { return size_; }
 
-  /** @brief Report whether this rank is the designated root rank. */
+  /**
+   * @brief Report whether this rank is the designated root rank.
+   * @return `true` when `rank() == 0`.
+   */
   [[nodiscard]] bool is_root() const { return rank_ == 0; }
 
-  /** @brief Return the communicator used throughout the code. */
+  /**
+   * @brief Return the communicator used throughout the code.
+   * @return `MPI_COMM_WORLD` or the Open MPI equivalent handle.
+   */
   [[nodiscard]] static MPI_Comm comm() {
 #ifdef OPEN_MPI
     return reinterpret_cast<MPI_Comm>(&ompi_mpi_comm_world);
