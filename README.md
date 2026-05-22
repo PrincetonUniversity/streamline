@@ -6,6 +6,14 @@
 
 This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
 
+## Code of Conduct
+
+Please see the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) file for details on how to interact with this project in a way that is respectful and beneficial to the community.
+
+## Contributing
+
+We welcome contributions to the streamline repository! Please see the [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute in a way that is respectful and beneficial to the community.
+
 ## Features
 
 - MPI-parallel structured-mesh hydro solver
