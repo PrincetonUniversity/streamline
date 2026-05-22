@@ -1,10 +1,22 @@
-SETUP ?= settings.mk
+# Makefile for the streamline project
+
+# External tools/executables
+
 PYTHON ?= python3
 CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
 RUFF ?= ruff
 GIT ?= git
+DOXYGEN ?= doxygen
 
+# Configuration settings
+
+DOXYFILE ?= Doxyfile
+XHOST ?= xhost
+
+# Setup file
+
+SETUP ?= settings.mk
 ifeq ($(SETUP),settings.mk)
 SETUP_FILE := settings.mk
 else ifneq ($(wildcard $(SETUP)),)
@@ -18,6 +30,8 @@ $(error SETUP must name settings.mk, an existing .mk file, or an input preset un
 endif
 
 include $(SETUP_FILE)
+
+# Default values
 
 EXTRA_DEFS ?=
 X1MIN ?= 0.0
@@ -39,6 +53,8 @@ define boundary_code
 $(if $(filter periodic,$(1)),0,$(if $(filter outflow,$(1)),1,$(if $(filter reflecting,$(1)),2,$(error boundary must be one of: periodic, outflow, reflecting (got '$(1)')))))
 endef
 
+# Compiler choice
+
 ifndef COMPILER_CHOICE
 CXX_VERSION_TEXT := $(shell c++ --version 2>&1 | tr '[:upper:]' '[:lower:]')
 
@@ -59,15 +75,9 @@ COMPILER_CHOICE := g++
 else
 COMPILER_CHOICE := g++
 endif
-endif
+endif  # ifndef COMPILER_CHOICE
 
-ifeq ($(FLUX_SOLVER),hllc)
-FLUX_SRC_FILE := src/flux/flux_hllc.cpp
-else ifeq ($(FLUX_SOLVER),llf)
-FLUX_SRC_FILE := src/flux/flux_llf.cpp
-else
-$(error FLUX_SOLVER must be one of: hllc, llf)
-endif
+# Compiler flags/specifications
 
 ifeq ($(COMPILER_CHOICE),g++)
 COMPILER_BASE_FLAGS := -O3 -std=c++20
@@ -94,6 +104,16 @@ LDFLAGS :=
 HDF5_SHOW := $(shell h5c++ -show)
 HDF5_LDLIBS := $(wordlist 2,$(words $(HDF5_SHOW)),$(HDF5_SHOW))
 LDLIBS := $(HDF5_LDLIBS)
+
+# Flux solver
+
+ifeq ($(FLUX_SOLVER),hllc)
+FLUX_SRC_FILE := src/flux/flux_hllc.cpp
+else ifeq ($(FLUX_SOLVER),llf)
+FLUX_SRC_FILE := src/flux/flux_llf.cpp
+else
+$(error FLUX_SOLVER must be one of: hllc, llf)
+endif
 
 # Preliminary definitions
 
@@ -132,7 +152,8 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind pybind-test format-check format-fix tidy clang-tidy ruff style full-test test-all
+.PHONY : all dirs clean test regression pybind pybind-test format-check format-fix \
+         tidy clang-tidy ruff style full-test test-all docs
 .NOTPARALLEL: full-test
 
 all : dirs $(EXECUTABLE)
@@ -141,7 +162,7 @@ objs : dirs $(OBJ_FILES)
 
 dirs : $(EXE_DIR) $(OBJ_DIR)
 
-# For debugging variables in Makefile, e.g. by "make print-GCOV_FILES"
+# For debugging variables in Makefile, e.g. by "make print-CPP_STYLE_FILES"
 
 print-%  : ; @echo $* = $($*)
 
@@ -160,6 +181,9 @@ $(EXECUTABLE) : $(OBJ_FILES)
 
 $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
+
+docs : style $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
+	$(DOXYGEN) $(DOXYFILE)
 
 test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
