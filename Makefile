@@ -11,7 +11,7 @@ DOXYGEN ?= doxygen
 
 # Configuration settings
 
-DOXYFILE ?= Doxyfile
+DOXYFILE ?= docs/Doxyfile
 XHOST ?= xhost
 
 # Setup file
