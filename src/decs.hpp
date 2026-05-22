@@ -12,12 +12,20 @@
 #include <cstdint>
 #include <string>
 
+/** @def ConsReal
+ * @brief Override the scalar type used for conserved-state storage before including this
+ * header.
+ */
 #ifndef ConsReal
 #define ConsReal double
 #endif
 /** @brief Scalar type used for conserved and primitive hydrodynamic quantities. */
 using Real = ConsReal;
 
+/** @def FluxReal
+ * @brief Override the scalar type used for flux calculations before including this
+ * header.
+ */
 #ifndef FluxReal
 #define FluxReal Real
 #endif
@@ -28,6 +36,9 @@ using FReal = FluxReal;
  * @brief Equation-of-state constants for an ideal gas.
  */
 namespace eos {
+/** @def GAMMA
+ * @brief Override the ideal-gas ratio of specific heats before including this header.
+ */
 #ifndef GAMMA
 #define GAMMA (5.0 / 3.0)
 #endif
@@ -46,6 +57,9 @@ namespace eos {
  * @brief Global simulation constants and compile-time defaults.
  */
 namespace sim {
+/** @def STREAM_DIM
+ * @brief Set the number of active spatial dimensions compiled into the solver.
+ */
 #ifndef STREAM_DIM
 #define STREAM_DIM 2
 #endif
@@ -64,12 +78,21 @@ namespace sim {
   /** @brief Lower bound applied to mass density values. */
   constexpr Real density_floor = static_cast<Real>(1.0e-12);
 
+/** @def SIM_NX1
+ * @brief Set the default global active cell count along `x1`.
+ */
 #ifndef SIM_NX1
 #define SIM_NX1 128
 #endif
+/** @def SIM_NX2
+ * @brief Set the default global active cell count along `x2`.
+ */
 #ifndef SIM_NX2
 #define SIM_NX2 128
 #endif
+/** @def SIM_NX3
+ * @brief Set the default global active cell count along `x3`.
+ */
 #ifndef SIM_NX3
 #define SIM_NX3 32
 #endif
@@ -86,12 +109,21 @@ namespace sim {
  * @brief Compile-time block dimensions and ghost-zone-expanded extents.
  */
 namespace block {
+/** @def BLOCK_NX1
+ * @brief Set the active block extent along `x1`.
+ */
 #ifndef BLOCK_NX1
 #define BLOCK_NX1 64
 #endif
+/** @def BLOCK_NX2
+ * @brief Set the active block extent along `x2`.
+ */
 #ifndef BLOCK_NX2
 #define BLOCK_NX2 64
 #endif
+/** @def BLOCK_NX3
+ * @brief Set the active block extent along `x3`.
+ */
 #ifndef BLOCK_NX3
 #define BLOCK_NX3 32
 #endif
@@ -151,43 +183,82 @@ enum class BoundaryType : std::uint8_t {
   reflecting = 2
 };
 
+/** @def DOMAIN_X1_MIN
+ * @brief Set the default lower domain bound along `x1`.
+ */
 #ifndef DOMAIN_X1_MIN
 #define DOMAIN_X1_MIN 0.0
 #endif
+/** @def DOMAIN_X1_MAX
+ * @brief Set the default upper domain bound along `x1`.
+ */
 #ifndef DOMAIN_X1_MAX
 #define DOMAIN_X1_MAX 1.0
 #endif
+/** @def DOMAIN_X2_MIN
+ * @brief Set the default lower domain bound along `x2`.
+ */
 #ifndef DOMAIN_X2_MIN
 #define DOMAIN_X2_MIN 0.0
 #endif
+/** @def DOMAIN_X2_MAX
+ * @brief Set the default upper domain bound along `x2`.
+ */
 #ifndef DOMAIN_X2_MAX
 #define DOMAIN_X2_MAX 1.0
 #endif
+/** @def DOMAIN_X3_MIN
+ * @brief Set the default lower domain bound along `x3`.
+ */
 #ifndef DOMAIN_X3_MIN
 #define DOMAIN_X3_MIN 0.0
 #endif
+/** @def DOMAIN_X3_MAX
+ * @brief Set the default upper domain bound along `x3`.
+ */
 #ifndef DOMAIN_X3_MAX
 #define DOMAIN_X3_MAX 1.0
 #endif
+/** @def SIM_TEND
+ * @brief Set the default final simulation time.
+ */
 #ifndef SIM_TEND
 #define SIM_TEND 0.05
 #endif
 
+/** @def BOUNDARY_X1_LOWER
+ * @brief Set the integer boundary code on the lower `x1` face.
+ */
 #ifndef BOUNDARY_X1_LOWER
 #define BOUNDARY_X1_LOWER 1
 #endif
+/** @def BOUNDARY_X1_UPPER
+ * @brief Set the integer boundary code on the upper `x1` face.
+ */
 #ifndef BOUNDARY_X1_UPPER
 #define BOUNDARY_X1_UPPER 1
 #endif
+/** @def BOUNDARY_X2_LOWER
+ * @brief Set the integer boundary code on the lower `x2` face.
+ */
 #ifndef BOUNDARY_X2_LOWER
 #define BOUNDARY_X2_LOWER 1
 #endif
+/** @def BOUNDARY_X2_UPPER
+ * @brief Set the integer boundary code on the upper `x2` face.
+ */
 #ifndef BOUNDARY_X2_UPPER
 #define BOUNDARY_X2_UPPER 1
 #endif
+/** @def BOUNDARY_X3_LOWER
+ * @brief Set the integer boundary code on the lower `x3` face.
+ */
 #ifndef BOUNDARY_X3_LOWER
 #define BOUNDARY_X3_LOWER 1
 #endif
+/** @def BOUNDARY_X3_UPPER
+ * @brief Set the integer boundary code on the upper `x3` face.
+ */
 #ifndef BOUNDARY_X3_UPPER
 #define BOUNDARY_X3_UPPER 1
 #endif

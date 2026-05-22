@@ -11,6 +11,9 @@
 /** @brief Emit a pragma from a macro argument. */
 #define STREAM_PRAGMA(x) STREAM_PRAGMA_IMPL(x)
 
+/** @def STREAM_GPU
+ * @brief Enable accelerator-specific code paths when set to a nonzero value.
+ */
 #ifndef STREAM_GPU
 #define STREAM_GPU 0
 #endif

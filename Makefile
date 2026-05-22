@@ -153,7 +153,7 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 # Generally useful targets
 
 .PHONY : all dirs clean test regression pybind pybind-test format-check format-fix \
-         tidy clang-tidy ruff style full-test test-all docs
+         tidy clang-tidy ruff style full-test test-all docs docs-check
 .NOTPARALLEL: full-test
 
 all : dirs $(EXECUTABLE)
@@ -184,6 +184,8 @@ $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 
 docs : style $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
 	$(DOXYGEN) $(DOXYFILE)
+
+docs-check : docs
 
 test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
@@ -230,6 +232,7 @@ full-test :
 	$(MAKE) test
 	$(MAKE) pybind-test
 	$(MAKE) style
+	$(MAKE) docs-check
 
 test-all : full-test
 
