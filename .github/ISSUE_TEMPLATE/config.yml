@@ -1,8 +1,8 @@
-blank_issues_enabled: true
+blank_issues_enabled: false
 contact_links:
   - name: Wiki
     url: https://github.com/PrincetonUniversity/streamline/wiki
     about: Main documentation and reference guide for the code, its algorithms, and physics capabilities. Includes a Tutorial and Quick Start guide.
   - name: Community Discussions
     url: https://github.com/PrincetonUniversity/streamline/discussions
-    about: User community for discussion, collaboration, and assistance.
+    about: Ask questions, discuss ideas, and get general usage help.

@@ -1,6 +1,6 @@
 # streamline
 
-`streamline` is a block-structured C++20 hydrodynamics solver (largly inspired by `Athena++`) with MPI parallelism, HDF5 output, optional Python bindings, and a small regression-test harness.
+`streamline` is a block-structured C++20 hydrodynamics solver (largely inspired by `Athena++`) with MPI parallelism, HDF5 output, optional Python bindings, and a small regression-test harness.
 
 ## License
 
