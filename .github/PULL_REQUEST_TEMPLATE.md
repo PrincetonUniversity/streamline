@@ -1,34 +1,33 @@
-<!--- Provide a general summary of your changes in the Title above -->
+<!-- Provide a short, descriptive title for this pull request. -->
 
 ## Prerequisite checklist
-<!--- Go over all the following points, and put an `x` in all the boxes that apply. -->
-<!-- Note that some of these check boxes may not apply to all pull requests -->
+<!-- Mark the items that apply to this change. -->
 
-- [ ] My code follows the Streamline [Style Guide](https://github.com/PrincetonUniversity/Streamline/wiki/Style-Guide)
+- [ ] My change follows the existing code and documentation style used in this repository.
 - [ ] My change requires a change to the documentation.
-- [ ] I have updated the documentation in the [Wiki](https://github.com/PrincetonUniversity/Streamline/wiki) accordingly.
+- [ ] I updated the relevant documentation in the repository and/or the [Wiki](https://github.com/PrincetonUniversity/streamline/wiki).
 - [ ] I have added tests to cover my changes.
-- [ ] All new and existing tests passed.
+- [ ] I ran the relevant local checks for this change.
 
-Please review the [`CONTRIBUTING.md`](../blob/master/CONTRIBUTING.md) file for detailed guidelines.
+Please review [CONTRIBUTING.md](https://github.com/PrincetonUniversity/streamline/blob/main/CONTRIBUTING.md) for current contribution guidelines and test commands.
 
 ## Description
-<!--- Describe your changes in detail -->
-<!--- Why is this change required? What problem does it solve? -->
-<!--- If it fixes an open issue, please link to the issue here. -->
+<!-- Describe the problem, the change, and any linked issues. -->
 
-You may want to categorize major vs. minor changes and list them:
-1. Major change #1
-2. ...
+## Summary
+
+- ...
 
 ## Testing and validation
-<!--- Please describe in detail how you tested your changes. -->
-<!--- Include details of your testing environment, and the tests you ran to -->
-<!--- see how your change affects other areas of the code, etc. -->
+<!-- List the commands you ran and any relevant environment details. -->
 
-...
+- `make test`
+- `python tests/regression/run_tests.py ...`
+- `make pybind-test`
+- `make style`
+- `make docs-check`
 
 ## To-do
-<!-- Describe remaining tasks or open questions related to this PR-->
+<!-- Describe follow-up work, known limitations, or open questions. -->
 
 - [ ] Future development task

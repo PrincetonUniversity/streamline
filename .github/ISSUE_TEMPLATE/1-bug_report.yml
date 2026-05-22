@@ -8,7 +8,7 @@ body:
       value: |
         Please fill out as many of the relevant sections of this form as possible to help us reproduce, track down, and fix the issue.
 
-        If you want support, please see the GitHub Wiki or ask questions in the Slack workspace.
+        If you need general support or usage help, please use GitHub Discussions. The GitHub Wiki may also answer common setup and workflow questions.
 
   - type: checkboxes
     id: prerequisites
@@ -18,7 +18,7 @@ body:
       options:
         - label: I have checked that this issue hasn't already been reported
           required: true
-        - label: I have checked the documentation in the Wiki for an answer
+        - label: I have checked the documentation and discussions for an existing answer
           required: true
         - label: I am running the latest version of Streamline
           required: false
