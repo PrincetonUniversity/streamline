@@ -28,7 +28,7 @@ def discover_tests() -> dict[str, str]:
 
 def select_tests(available: dict[str, str], selections: list[str]) -> list[tuple[str, str]]:
     if not selections:
-      return sorted(available.items())
+        return sorted(available.items())
 
     chosen: list[tuple[str, str]] = []
     for selection in selections:

@@ -60,6 +60,7 @@ def run() -> None:
     global PASSED
     coarse = _run_case(64)
     fine = _run_case(128)
+
     PASSED = (
         coarse[0] / fine[0] > 1.8
         and coarse[1] / fine[1] > 1.8
