@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
 PASSED = False
+LOG = regression_logging.get_logger(__name__)
 
 
 def prepare() -> None:
@@ -46,7 +48,9 @@ def run() -> None:
     mpi_conserved, _, _ = streamline.stitched_conserved(
         mpi_prefix, streamline.latest_output_index(mpi_prefix)
     )
-    PASSED = streamline.max_abs_diff(serial_conserved, mpi_conserved) < 1.0e-11
+    difference = streamline.max_abs_diff(serial_conserved, mpi_conserved)
+    LOG.info("max MPI/serial conserved difference=%0.3e", difference)
+    PASSED = difference < 1.0e-11
 
 
 def analyze() -> bool:

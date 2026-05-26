@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import logging
 import sys
-import traceback
 from pathlib import Path
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
@@ -58,26 +59,40 @@ def select_tests(available: dict[str, str], selections: list[str]) -> list[tuple
     return deduped
 
 
-def run_test(test_id: str, module_name: str) -> bool:
+def run_test(test_id: str, module_name: str, logger: logging.Logger) -> bool:
     module = importlib.import_module(module_name)
-    print(f"running {test_id}")
+    logger.info("running %s", test_id)
+    streamline.set_logger(logger)
     if not hasattr(module, "prepare") or not hasattr(module, "run") or not hasattr(module, "analyze"):
         raise AttributeError(f"{module_name} must define prepare(), run(), and analyze()")
 
     module.prepare()
     module.run()
     passed = bool(module.analyze())
-    print(f"{'passed' if passed else 'failed'} {test_id}")
+    if passed:
+        logger.info("passed %s", test_id)
+    else:
+        logger.error("failed %s", test_id)
     return passed
 
 
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run streamline regression tests.")
     parser.add_argument("tests", nargs="*", help="Optional suite names or suite/test names.")
+    parser.add_argument(
+        "--log-level",
+        default="make",
+        choices=regression_logging.LEVEL_NAMES,
+        type=str.lower,
+        help="Set console logging threshold.",
+    )
     args = parser.parse_args(argv)
+    logger = regression_logging.init_logger(regression_logging.parse_level_name(args.log_level))
 
     available = discover_tests()
     selected = select_tests(available, args.tests)
+    logger.info("discovered %d regression tests", len(available))
+    logger.info("selected %d regression tests: %s", len(selected), ", ".join(test_id for test_id, _ in selected))
     original_settings = streamline.read_settings_text()
 
     failures: list[str] = []
@@ -85,15 +100,22 @@ def main(argv: list[str]) -> int:
         for test_id, module_name in selected:
             streamline.restore_settings_text(original_settings)
             streamline.reset_runtime_dirs()
+            test_logger = regression_logging.get_logger(test_id.replace("/", "."))
             try:
-                if not run_test(test_id, module_name):
+                if not run_test(test_id, module_name, test_logger):
                     failures.append(test_id)
             except Exception:
                 failures.append(test_id)
-                traceback.print_exc()
+                test_logger.exception("exception while running %s", test_id)
         streamline.restore_settings_text(original_settings)
+        if failures:
+            logger.error("regression summary: %d failed, %d passed", len(failures), len(selected) - len(failures))
+            logger.error("failed tests: %s", ", ".join(failures))
+        else:
+            logger.info("regression summary: %d passed, 0 failed", len(selected))
         return 1 if failures else 0
     finally:
+        streamline.set_logger(logger)
         streamline.restore_settings_text(original_settings)
 
 

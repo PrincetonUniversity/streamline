@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdio>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
@@ -88,7 +89,7 @@ void Mesh::Run() {
     Advance();
     wrote_output_after_advance = false;
     if (parallel_->is_root()) {
-      std::cout << "step: " << step_ << ", time: " << time_ << ", dt: " << dt_ << '\n';
+      std::printf("n: %d, t: %.4g, dt: %.4g\n", step_, time_, dt_);
     }
     if (config_.output_interval > 0 && (step_ % config_.output_interval == 0)) {
       WriteOutput();

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
 RESULTS: list[tuple[str, bool]] = []
+LOG = regression_logging.get_logger(__name__)
 
 
 def prepare() -> None:
@@ -16,7 +18,12 @@ def run() -> None:
         streamline.apply_input_preset(preset)
         streamline.build()
         output = streamline.run_binary("--self-test")
-        RESULTS.append((preset, "self-test: PASS" in output))
+        passed = "self-test: PASS" in output
+        RESULTS.append((preset, passed))
+        if passed:
+            LOG.info("self-test passed for preset=%s", preset)
+        else:
+            LOG.error("self-test failed for preset=%s", preset)
 
 
 def analyze() -> bool:

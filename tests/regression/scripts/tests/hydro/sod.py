@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
@@ -16,6 +17,7 @@ RIGHT_PRESSURE = 0.1
 GAMMA = 5.0 / 3.0
 FINAL_TIME = 0.2
 NX1 = 256
+LOG = regression_logging.get_logger(__name__)
 
 
 def prepare() -> None:
@@ -155,6 +157,7 @@ def run() -> None:
         str(output_prefix),
     )
     if "completed step=" not in output:
+        LOG.error("Sod run output did not report a completed step")
         PASSED = False
         return
 
@@ -173,6 +176,12 @@ def run() -> None:
     density_error = _l1_error(density_array, exact_density)
     velocity_error = _l1_error(velocity_array, exact_velocity)
     pressure_error = _l1_error(pressure_array, exact_pressure)
+    LOG.info(
+        "Sod L1 errors: density=%0.3e velocity=%0.3e pressure=%0.3e",
+        density_error,
+        velocity_error,
+        pressure_error,
+    )
     PASSED = density_error < 0.03 and velocity_error < 0.04 and pressure_error < 0.035
 
 
