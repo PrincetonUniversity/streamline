@@ -2,11 +2,13 @@ from __future__ import annotations
 
 import numpy as np
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
 PASSED = False
 FINAL_TIME = 0.03
+LOG = regression_logging.get_logger(__name__)
 
 
 def prepare() -> None:
@@ -51,6 +53,13 @@ def run() -> None:
     planar_shock_variation = float(np.max(np.abs(shock_slice - mean_by_x)))
     transverse_density_spread = float(np.max(np.std(shock_slice, axis=0)))
     transverse_velocity_growth = float(np.max(np.abs(velocity2[:, shock_window])))
+    LOG.info(
+        "carbuncle metrics: min_pressure=%0.3e planar_variation=%0.3e transverse_density_spread=%0.3e transverse_velocity_growth=%0.3e",
+        float(pressure.min()),
+        planar_shock_variation,
+        transverse_density_spread,
+        transverse_velocity_growth,
+    )
 
     PASSED = (
         pressure.min() > 0.0

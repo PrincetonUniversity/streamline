@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from scripts.utils import regression_logging
 from scripts.utils import streamline
 
 
@@ -10,6 +11,7 @@ FINAL_TIME = 0.1
 AMPLITUDE = 1.0e-4
 GAMMA = 5.0 / 3.0
 SOUND_SPEED = np.sqrt(GAMMA)
+LOG = regression_logging.get_logger(__name__)
 
 
 def prepare() -> None:
@@ -60,6 +62,15 @@ def run() -> None:
     global PASSED
     coarse = _run_case(64)
     fine = _run_case(128)
+    LOG.info(
+        "linear wave errors: coarse=(rho=%0.3e, vx=%0.3e, p=%0.3e) fine=(rho=%0.3e, vx=%0.3e, p=%0.3e)",
+        coarse[0],
+        coarse[1],
+        coarse[2],
+        fine[0],
+        fine[1],
+        fine[2],
+    )
 
     PASSED = (
         coarse[0] / fine[0] > 1.8

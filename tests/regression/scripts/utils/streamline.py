@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import os
 import re
 import shutil
@@ -7,6 +8,8 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
+
+from scripts.utils import regression_logging
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
@@ -23,6 +26,28 @@ try:
     import h5py  # type: ignore
 except ModuleNotFoundError as exc:  # pragma: no cover - environment-dependent
     raise ModuleNotFoundError("h5py is required for regression tests") from exc
+
+
+_LOGGER = regression_logging.get_logger("streamline")
+
+
+def set_logger(logger: logging.Logger | None) -> None:
+    global _LOGGER
+    _LOGGER = logger or regression_logging.get_logger("streamline")
+
+
+def get_logger() -> logging.Logger:
+    return _LOGGER
+
+
+def _log_output_line(logger: logging.Logger, level: int, line: str) -> None:
+    if level == regression_logging.MAKE_LEVEL:
+        logger.make(line)
+        return
+    if level == regression_logging.STREAMLINE_LEVEL:
+        logger.streamline(line)
+        return
+    logger.log(level, line)
 
 
 def read_settings_text() -> str:
@@ -133,35 +158,55 @@ def make_args(*extra: str) -> list[str]:
     ]
 
 
-def run_command(*args: str) -> str:
+def run_command(
+    *args: str,
+    logger: logging.Logger | None = None,
+    output_level: int = logging.INFO,
+) -> str:
+    active_logger = logger or get_logger()
     env = dict(os.environ)
     env.pop("MAKEFLAGS", None)
     env.pop("MFLAGS", None)
     env.pop("MAKELEVEL", None)
-    completed = subprocess.run(
+    command_text = " ".join(args)
+    active_logger.info("running command: %s", command_text)
+
+    captured_lines: list[str] = []
+    with subprocess.Popen(
         args,
         cwd=REPO_ROOT,
-        check=True,
-        capture_output=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         env=env,
         text=True,
-    )
-    return completed.stdout + completed.stderr
+        bufsize=1,
+    ) as process:
+        assert process.stdout is not None
+        for line in process.stdout:
+            captured_lines.append(line)
+            _log_output_line(active_logger, output_level, line.rstrip())
+        return_code = process.wait()
+
+    output = "".join(captured_lines)
+    if return_code != 0:
+        active_logger.error("command failed with exit code %s: %s", return_code, command_text)
+        raise subprocess.CalledProcessError(return_code, args, output=output)
+    return output
 
 
 def build() -> str:
-    run_command(*make_args("clean"))
-    return run_command(*make_args())
+    run_command(*make_args("clean"), output_level=regression_logging.MAKE_LEVEL)
+    return run_command(*make_args(), output_level=regression_logging.MAKE_LEVEL)
 
 
 def run_binary(*args: str) -> str:
     command = ["env", "OMPI_MCA_btl=self", str(EXECUTABLE), *args]
-    return run_command(*command)
+    return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
 
 
 def run_mpi_binary(ranks: int, *args: str) -> str:
     command = ["mpiexec", "--oversubscribe", "-n", str(ranks), str(EXECUTABLE), *args]
-    return run_command(*command)
+    return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
 
 
 def output_prefix(name: str) -> Path:
