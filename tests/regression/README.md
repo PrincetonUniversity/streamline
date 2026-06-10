@@ -16,9 +16,31 @@ Or run selected suites / tests:
 
 ```bash
 python tests/regression/run_tests.py hydro
+python tests/regression/run_tests.py hydro/sod
 python tests/regression/run_tests.py pgen/presets
+python tests/regression/run_tests.py --log-level stream mpi/linwave
 make regression
 ```
+
+Runner usage:
+
+```bash
+python tests/regression/run_tests.py [--log-level LEVEL] [suite ...] [suite/test ...]
+```
+
+Accepted `--log-level` values match `tests/regression/scripts/utils/regression_logging.py`:
+
+- `debug`: everything, including runner progress, build output, and solver output
+- `stream`: solver output plus `make` output
+- `info`: runner progress messages plus `stream` and `make` output
+- `make`: build output and warnings/errors; default
+- `warning`, `error`, `critical`: progressively quieter thresholds
+
+The runner logs build commands and `make` output through a custom `MAKE` level,
+and solver stdout/stderr through a custom `STREAM` level. Because the default
+threshold is `make`, a plain run shows compilation output and failures without
+the extra per-test progress chatter. Use `--log-level info` or `--log-level debug`
+when you want the runner's discovery/selection messages as well.
 
 Each test module must define:
 
