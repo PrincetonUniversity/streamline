@@ -126,6 +126,30 @@ Run regression tests:
 make regression
 python tests/regression/run_tests.py
 python tests/regression/run_tests.py hydro
+python tests/regression/run_tests.py --log-level stream hydro/linear_wave
+```
+
+The regression runner accepts optional suite names or `suite/test` selectors plus
+`--log-level`:
+
+```bash
+python tests/regression/run_tests.py [--log-level LEVEL] [suite ...] [suite/test ...]
+```
+
+Supported log levels are:
+
+- `debug`: show all runner, build, and solver output
+- `stream`: include solver stdout/stderr plus `make` output
+- `info`: include runner progress messages plus `stream` and `make` output
+- `make`: include `make` output and warnings/errors; this is the default
+- `warning`, `error`, `critical`: only show messages at that threshold or higher
+
+Useful examples:
+
+```bash
+python tests/regression/run_tests.py --log-level make
+python tests/regression/run_tests.py --log-level info hydro
+python tests/regression/run_tests.py --log-level debug hydro/sod mpi/linwave
 ```
 
 Run Python binding tests:
