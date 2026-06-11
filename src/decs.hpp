@@ -142,6 +142,54 @@ namespace block {
 }  // namespace block
 
 /**
+ * @brief Supported block-ordering schemes used to assign global block identifiers.
+ */
+enum class BlockIndexScheme : std::uint8_t {
+  /** @brief Lexicographic flattening with `x1` fastest, then `x2`, then `x3`. */
+  row_major = 0,
+  /** @brief Morton bit-interleaving, also known as Z-order. */
+  morton = 1,
+  /** @brief Hilbert traversal over a virtually padded power-of-two lattice. */
+  hilbert = 2
+};
+
+/** @def BLOCK_INDEX_SCHEME
+ * @brief Set the compile-time block indexing scheme before including this header.
+ */
+#ifndef BLOCK_INDEX_SCHEME
+#define BLOCK_INDEX_SCHEME 0
+#endif
+
+static_assert(BLOCK_INDEX_SCHEME >= 0 && BLOCK_INDEX_SCHEME <= 2,
+              "BLOCK_INDEX_SCHEME must be 0 (row_major), 1 (morton/z_order), or 2 "
+              "(hilbert)");
+
+/**
+ * @brief Block-indexing configuration helpers.
+ */
+namespace block_index {
+  /** @brief Selected compile-time block-indexing scheme. */
+  constexpr BlockIndexScheme scheme = static_cast<BlockIndexScheme>(BLOCK_INDEX_SCHEME);
+
+  /**
+   * @brief Return the human-readable name of one block-indexing scheme.
+   * @param value Enumerated scheme value.
+   * @return Stable lowercase configuration name.
+   */
+  constexpr const char* Name(const BlockIndexScheme value) {
+    switch (value) {
+      case BlockIndexScheme::row_major:
+        return "row_major";
+      case BlockIndexScheme::morton:
+        return "morton";
+      case BlockIndexScheme::hilbert:
+        return "hilbert";
+    }
+    return "unknown";
+  }
+}  // namespace block_index
+
+/**
  * @brief Variable-index helpers for primitive and conserved states.
  */
 namespace hydro_index {

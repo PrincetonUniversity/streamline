@@ -9,3 +9,6 @@ dependencies = [
   "matplotlib",
   "pybind11",
 ]
+
+[dependency-groups]
+dev = ["ruff"]

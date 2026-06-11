@@ -142,6 +142,17 @@ class Mesh {
   bool LookupLocalBlock(int gid, std::size_t* local_index) const;
 
  private:
+  /**
+   * @brief Convert logical block coordinates to the row-major lookup slot.
+   * @param logical Logical block coordinates.
+   * @return Row-major linear index into lookup tables sized by `block_counts_`.
+   */
+  [[nodiscard]] int LogicalLinearIndex(const std::array<int, 3>& logical) const;
+
+  /** @brief Precompute the selected block-ordering map from logical coordinates to gids.
+   */
+  void InitializeBlockIndexMap();
+
   /** @brief Allocate and initialize all blocks owned by the calling rank. */
   void InitializeBlocks();
 
@@ -162,6 +173,8 @@ class Mesh {
   std::vector<MeshBlock> local_blocks_;
   /** @brief Map from global block id to local block vector index. */
   std::unordered_map<int, std::size_t> gid_to_local_;
+  /** @brief Map from row-major logical block index to configured global block id. */
+  std::vector<int> logical_to_gid_;
   /** @brief Number of blocks along each logical direction. */
   std::array<int, 3> block_counts_{1, 1, 1};
   /** @brief Total number of logical blocks in the mesh. */
