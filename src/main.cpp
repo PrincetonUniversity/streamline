@@ -3,11 +3,14 @@
  * @brief Command-line entry point, option parsing, and lightweight self-tests.
  */
 
+#include <array>
 #include <cmath>
+#include <cstddef>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 #include "boundary.hpp"
 #include "decs.hpp"
@@ -46,6 +49,101 @@ namespace {
       return BoundaryType::reflecting;
     }
     throw std::runtime_error("unknown boundary: " + name);
+  }
+
+  SimulationConfig BlockIndexTestConfig() {
+    SimulationConfig config;
+    if constexpr (sim::ndim == 1) {
+      config.nx1 = 4 * block::nx1;
+      config.nx2 = 1;
+      config.nx3 = 1;
+    } else if constexpr (sim::ndim == 2) {
+      config.nx1 = 3 * block::nx1;
+      config.nx2 = 2 * block::nx2;
+      config.nx3 = 1;
+    } else {
+      config.nx1 = 3 * block::nx1;
+      config.nx2 = 2 * block::nx2;
+      config.nx3 = 2 * block::nx3;
+    }
+    config.max_steps = 0;
+    config.output_interval = 0;
+    return config;
+  }
+
+  std::vector<std::array<int, 3>> ExpectedBlockOrder() {
+    if constexpr (sim::ndim == 1) {
+      return {{{0, 0, 0}}, {{1, 0, 0}}, {{2, 0, 0}}, {{3, 0, 0}}};
+    }
+
+    switch (block_index::scheme) {
+      case BlockIndexScheme::row_major:
+        if constexpr (sim::ndim == 2) {
+          return {{{0, 0, 0}}, {{1, 0, 0}}, {{2, 0, 0}},
+                  {{0, 1, 0}}, {{1, 1, 0}}, {{2, 1, 0}}};
+        }
+        return {{{0, 0, 0}}, {{1, 0, 0}}, {{2, 0, 0}}, {{0, 1, 0}},
+                {{1, 1, 0}}, {{2, 1, 0}}, {{0, 0, 1}}, {{1, 0, 1}},
+                {{2, 0, 1}}, {{0, 1, 1}}, {{1, 1, 1}}, {{2, 1, 1}}};
+      case BlockIndexScheme::morton:
+        if constexpr (sim::ndim == 2) {
+          return {{{0, 0, 0}}, {{1, 0, 0}}, {{0, 1, 0}},
+                  {{1, 1, 0}}, {{2, 0, 0}}, {{2, 1, 0}}};
+        }
+        return {{{0, 0, 0}}, {{1, 0, 0}}, {{0, 1, 0}}, {{1, 1, 0}},
+                {{0, 0, 1}}, {{1, 0, 1}}, {{0, 1, 1}}, {{1, 1, 1}},
+                {{2, 0, 0}}, {{2, 1, 0}}, {{2, 0, 1}}, {{2, 1, 1}}};
+      case BlockIndexScheme::hilbert:
+        if constexpr (sim::ndim == 2) {
+          return {{{0, 0, 0}}, {{1, 0, 0}}, {{1, 1, 0}},
+                  {{0, 1, 0}}, {{2, 1, 0}}, {{2, 0, 0}}};
+        }
+        return {};
+    }
+    return {};
+  }
+
+  bool CheckBlockIndexing(const ParallelContext& parallel) {
+    SimulationConfig config = BlockIndexTestConfig();
+    Mesh mesh(config, &parallel);
+    const int total_blocks = mesh.total_blocks();
+    std::vector<int> gid_to_linear(static_cast<std::size_t>(total_blocks), -1);
+
+    for (int bk = 0; bk < mesh.block_counts()[2]; ++bk) {
+      for (int bj = 0; bj < mesh.block_counts()[1]; ++bj) {
+        for (int bi = 0; bi < mesh.block_counts()[0]; ++bi) {
+          const std::array<int, 3> logical{bi, bj, bk};
+          const int gid = mesh.GlobalIdOfBlock(logical);
+          if (gid < 0 || gid >= total_blocks) {
+            return false;
+          }
+          const auto gid_index = static_cast<std::size_t>(gid);
+          if (gid_to_linear[gid_index] != -1) {
+            return false;
+          }
+          gid_to_linear[gid_index] =
+              bi + (mesh.block_counts()[0] * (bj + (mesh.block_counts()[1] * bk)));
+          if (mesh.RankOfBlock(logical) != mesh.BlockOwner(gid)) {
+            return false;
+          }
+        }
+      }
+    }
+
+    for (const int entry : gid_to_linear) {
+      if (entry < 0) {
+        return false;
+      }
+    }
+
+    const std::vector<std::array<int, 3>> expected = ExpectedBlockOrder();
+    for (std::size_t gid = 0; gid < expected.size(); ++gid) {
+      const std::array<int, 3>& logical = expected[gid];
+      if (mesh.GlobalIdOfBlock(logical) != static_cast<int>(gid)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /**
@@ -88,6 +186,8 @@ namespace {
       passed =
           passed && (view(hydro_index::idn, 0, sim::nghost, 0) > static_cast<Real>(0.0));
     }
+
+    passed = passed && CheckBlockIndexing(parallel);
 
     if (parallel.is_root()) {
       std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';

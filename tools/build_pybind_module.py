@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import sys
 import sysconfig
+import tempfile
 from pathlib import Path
 
 
@@ -29,6 +30,18 @@ def require_module(name: str) -> None:
             f"{name} is required to build the pybind11 module. "
             f"Install it in the active Python environment and retry."
         )
+
+
+def python_library_flag(library_name: str) -> str | None:
+    if "/" in library_name or not library_name.startswith("lib"):
+        return None
+    for suffix in (".dylib", ".so", ".a", ".dll.a", ".lib"):
+        if library_name.endswith(suffix):
+            return f"-l{library_name[3:-len(suffix)]}"
+    stem, _dot, _suffix = library_name[3:].partition(".")
+    if stem:
+        return f"-l{stem}"
+    return None
 
 
 def read_settings() -> dict[str, str]:
@@ -86,6 +99,23 @@ def pybind11_include() -> list[str]:
     return includes
 
 
+def linker_flags_from_command(command: str) -> list[str]:
+    flags = shlex.split(command)
+    if not flags:
+        raise RuntimeError("Python linker command was empty")
+    if shutil.which(flags[0]) is not None:
+        return flags[1:]
+    return flags
+
+
+def python_extension_link_flags() -> list[str]:
+    for variable in ("LDCXXSHARED", "LDSHARED"):
+        value = sysconfig.get_config_var(variable)
+        if isinstance(value, str) and value:
+            return linker_flags_from_command(value)
+    return []
+
+
 def python_link_flags() -> list[str]:
     flags: list[str] = []
     libdir = sysconfig.get_config_var("LIBDIR")
@@ -98,10 +128,13 @@ def python_link_flags() -> list[str]:
     ldlibrary = sysconfig.get_config_var("LDLIBRARY")
     library = sysconfig.get_config_var("LIBRARY")
     if isinstance(ldlibrary, str) and ldlibrary:
-        if "/" not in ldlibrary and ldlibrary.startswith("lib"):
-            flags.append(f"-l{ldlibrary[3:].split('.', 1)[0]}")
+        link_flag = python_library_flag(ldlibrary)
+        if link_flag is not None:
+            flags.append(link_flag)
     elif isinstance(library, str) and library and library.startswith("lib"):
-        flags.append(f"-l{library[3:].split('.', 1)[0]}")
+        link_flag = python_library_flag(library)
+        if link_flag is not None:
+            flags.append(link_flag)
 
     for variable in ("LINKFORSHARED", "LIBS", "SYSLIBS"):
         value = sysconfig.get_config_var(variable)
@@ -130,10 +163,36 @@ def python_extension_suffix() -> str:
     return suffix
 
 
+def should_symlink_output(output_path: Path) -> bool:
+    return sys.platform == "darwin" and "CloudStorage" in output_path.parts
+
+
+def resolve_output_paths(output_dir: Path) -> tuple[Path, Path]:
+    output_path = output_dir / f"{MODULE_NAME}{python_extension_suffix()}"
+    if not should_symlink_output(output_path):
+        return output_path, output_path
+
+    temp_output_dir = Path(tempfile.gettempdir()) / "streamline-pybind11"
+    temp_output_dir.mkdir(parents=True, exist_ok=True)
+    temp_output_path = temp_output_dir / output_path.name
+    return output_path, temp_output_path
+
+
+def remove_stale_outputs(output_dir: Path, keep_path: Path) -> None:
+    for candidate in output_dir.glob(f"{MODULE_NAME}*.so"):
+        if candidate == keep_path:
+            continue
+        candidate.unlink()
+
+
 def build(output_dir: Path) -> Path:
     require_module("numpy")
     include_flags = pybind11_include()
-    link_flags = python_link_flags()
+    extension_link_flags = python_extension_link_flags()
+    if extension_link_flags:
+        link_flags = extension_link_flags
+    else:
+        link_flags = ["-shared", "-fPIC", *python_link_flags()]
     settings = read_settings()
     selected_flux_source = flux_source(settings)
     compiler = os.environ.get("CXX")
@@ -145,7 +204,8 @@ def build(output_dir: Path) -> Path:
     if compiler is None:
         raise RuntimeError("no C++ compiler found in PATH")
     output_dir.mkdir(parents=True, exist_ok=True)
-    output_path = output_dir / f"{MODULE_NAME}{python_extension_suffix()}"
+    output_path, build_output_path = resolve_output_paths(output_dir)
+    remove_stale_outputs(output_dir, output_path)
     numpy_include = subprocess.run(
         [sys.executable, "-c", "import numpy; print(numpy.get_include())"],
         cwd=REPO_ROOT,
@@ -156,8 +216,6 @@ def build(output_dir: Path) -> Path:
     command = [
         compiler,
         *compile_flags(settings),
-        "-shared",
-        "-fPIC",
         *include_flags,
         f"-I{numpy_include}",
         f"-I{REPO_ROOT / 'src'}",
@@ -166,9 +224,13 @@ def build(output_dir: Path) -> Path:
         str(selected_flux_source),
         *link_flags,
         "-o",
-        str(output_path),
+        str(build_output_path),
     ]
     subprocess.run(command, cwd=REPO_ROOT, check=True)
+    if build_output_path != output_path:
+        if output_path.exists() or output_path.is_symlink():
+            output_path.unlink()
+        output_path.symlink_to(build_output_path)
     return output_path
 
 

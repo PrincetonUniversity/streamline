@@ -64,6 +64,7 @@ Key compile-time settings come from the selected `.mk` file:
 - `STREAM_DIM`
 - `SIM_NX*`
 - `BLOCK_NX*`
+- `BLOCK_INDEX_SCHEME` (`row_major`, `morton`, `z_order`, or `hilbert`)
 - boundary conditions and domain extents
 
 The executable is written to `bin/streamline`.
@@ -143,6 +144,10 @@ Supported log levels are:
 - `info`: include runner progress messages plus `stream` and `make` output
 - `make`: include `make` output and warnings/errors; this is the default
 - `warning`, `error`, `critical`: only show messages at that threshold or higher
+
+HDF5 block metadata stores both each block's logical coordinates and the configured
+`block_index_scheme`, so `gid` ordering may vary across builds even though stitched
+physical layout remains the same.
 
 Useful examples:
 

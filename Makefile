@@ -8,10 +8,12 @@ CLANG_TIDY ?= clang-tidy
 RUFF ?= ruff
 GIT ?= git
 DOXYGEN ?= doxygen
+UV ?= uv
 
 # Configuration settings
 
 DOXYFILE ?= docs/Doxyfile
+DOXY_WARN_LOG ?= docs/build/doxygen/doxygen-warnings.log
 XHOST ?= xhost
 
 # Setup file
@@ -51,6 +53,10 @@ OX3_BC ?= outflow
 
 define boundary_code
 $(if $(filter periodic,$(1)),0,$(if $(filter outflow,$(1)),1,$(if $(filter reflecting,$(1)),2,$(error boundary must be one of: periodic, outflow, reflecting (got '$(1)')))))
+endef
+
+define block_index_scheme_code
+$(if $(filter row_major,$(1)),0,$(if $(filter morton z_order,$(1)),1,$(if $(filter hilbert,$(1)),2,$(error BLOCK_INDEX_SCHEME must be one of: row_major, morton, z_order, hilbert (got '$(1)')))))
 endef
 
 # Compiler choice
@@ -140,7 +146,8 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBOUNDARY_X2_UPPER=$(call boundary_code,$(OX2_BC)) \
         -DBOUNDARY_X3_LOWER=$(call boundary_code,$(IX3_BC)) \
         -DBOUNDARY_X3_UPPER=$(call boundary_code,$(OX3_BC)) \
-        -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3)
+        -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3) \
+        -DBLOCK_INDEX_SCHEME=$(call block_index_scheme_code,$(BLOCK_INDEX_SCHEME))
 CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
 PYBIND11_TIDY_INCLUDES := $(shell $(PYTHON) -m pybind11 --includes 2>/dev/null)
 ifeq ($(strip $(PYBIND11_TIDY_INCLUDES)),)
@@ -149,6 +156,18 @@ else
 TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
 endif
 PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
+
+ifeq ($(wildcard pyproject.toml),pyproject.toml)
+ifneq ($(shell command -v $(UV) 2>/dev/null),)
+PROJECT_PYTHON := $(UV) run python
+else
+PROJECT_PYTHON := $(PYTHON)
+endif
+else
+PROJECT_PYTHON := $(PYTHON)
+endif
+
+PYBIND_PYTHON := $(PROJECT_PYTHON)
 
 # Generally useful targets
 
@@ -182,8 +201,14 @@ $(EXECUTABLE) : $(OBJ_FILES)
 $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
 
-docs : style $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
-	$(DOXYGEN) $(DOXYFILE)
+docs : $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
+	@mkdir -p $(dir $(DOXY_WARN_LOG))
+	@$(DOXYGEN) $(DOXYFILE); status=$$?; \
+	if [ -s "$(DOXY_WARN_LOG)" ]; then \
+		printf '\nDoxygen warnings/errors from %s:\n' "$(DOXY_WARN_LOG)"; \
+		cat "$(DOXY_WARN_LOG)"; \
+	fi; \
+	exit $$status
 
 docs-check : docs
 
@@ -191,13 +216,13 @@ test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
 
 regression :
-	$(PYTHON) tests/regression/run_tests.py
+	$(PROJECT_PYTHON) tests/regression/run_tests.py
 
 pybind :
-	$(PYTHON) tools/build_pybind_module.py
+	$(PYBIND_PYTHON) tools/build_pybind_module.py
 
 pybind-test : pybind
-	$(PYTHON) -m unittest discover -s tests/python -p 'test_*.py' -q
+	$(PYBIND_PYTHON) -m unittest discover -s tests/python -p 'test_*.py' -q
 
 format-check :
 	@status=0; \
@@ -228,13 +253,14 @@ style :
 	$(MAKE) format-check
 
 full-test :
-	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL $(PYTHON) tests/regression/run_tests.py
+	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL $(PROJECT_PYTHON) tests/regression/run_tests.py
 	$(MAKE) test
 	$(MAKE) pybind-test
 	$(MAKE) style
 	$(MAKE) docs-check
 
-test-all : full-test
+test-all :
+	$(PROJECT_PYTHON) tools/run_test_all.py
 
 clean :
 	rm -rf $(OBJ_DIR)*

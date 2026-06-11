@@ -3,6 +3,7 @@ from __future__ import annotations
 import importlib.util
 import subprocess
 import sys
+import sysconfig
 import unittest
 from pathlib import Path
 
@@ -13,17 +14,20 @@ import numpy as np
 REPO_ROOT = Path(__file__).resolve().parents[2]
 BUILD_SCRIPT = REPO_ROOT / "tools" / "build_pybind_module.py"
 BUILD_DIR = REPO_ROOT / "build" / "pybind11"
+EXT_SUFFIX = sysconfig.get_config_var("EXT_SUFFIX")
 
 
 def load_extension():
-    module_path = next(BUILD_DIR.glob("_streamline_hydro*.so"), None)
-    if module_path is None:
+    if not EXT_SUFFIX:
+        raise RuntimeError("Python EXT_SUFFIX is not available")
+    module_path = BUILD_DIR / f"_streamline_hydro{EXT_SUFFIX}"
+    if not module_path.exists():
         subprocess.run([sys.executable, str(BUILD_SCRIPT)], cwd=REPO_ROOT, check=True)
-        module_path = next(BUILD_DIR.glob("_streamline_hydro*.so"), None)
-    if module_path is None:
+        module_path = BUILD_DIR / f"_streamline_hydro{EXT_SUFFIX}"
+    if not module_path.exists():
         raise FileNotFoundError("pybind11 module was not built")
 
-    spec = importlib.util.spec_from_file_location("_streamline_hydro", module_path)
+    spec = importlib.util.spec_from_file_location("_streamline_hydro", str(module_path))
     if spec is None or spec.loader is None:
         raise ImportError(f"failed to load extension from {module_path}")
     module = importlib.util.module_from_spec(spec)

@@ -190,6 +190,8 @@ namespace io {
     WriteScalarAttribute(file, "nranks", mesh.parallel().size());
     WriteStringAttribute(file, "problem", problem::Name());
     WriteStringAttribute(file, "flux", hydro::FluxName());
+    WriteStringAttribute(file, "block_index_scheme",
+                         block_index::Name(block_index::scheme));
 
     const hid_t blocks_group =
         CheckedHid(H5Gcreate2(file, "/blocks", H5P_DEFAULT, H5P_DEFAULT, H5P_DEFAULT),

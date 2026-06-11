@@ -8,10 +8,13 @@
 #include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <iostream>
 #include <stdexcept>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "boundary.hpp"
 #include "decs.hpp"
@@ -34,6 +37,117 @@ namespace {
                          : static_cast<Real>(1.0),
         (sim::ndim >= 3) ? (config.x3max - config.x3min) / static_cast<Real>(config.nx3)
                          : static_cast<Real>(1.0)};
+  }
+
+  int RowMajorIndex(const std::array<int, 3>& logical,
+                    const std::array<int, 3>& block_counts) {
+    return logical[0] + (block_counts[0] * (logical[1] + (block_counts[1] * logical[2])));
+  }
+
+  int MaxActiveBlockCount(const std::array<int, 3>& block_counts) {
+    int maximum = block_counts[0];
+    if constexpr (sim::ndim >= 2) {
+      maximum = std::max(maximum, block_counts[1]);
+    }
+    if constexpr (sim::ndim >= 3) {
+      maximum = std::max(maximum, block_counts[2]);
+    }
+    return maximum;
+  }
+
+  int NextPowerOfTwo(const int value) {
+    int power = 1;
+    while (power < value) {
+      power <<= 1;
+    }
+    return power;
+  }
+
+  int BitsForExtent(const int extent) {
+    int bits = 0;
+    int remaining = extent;
+    while (remaining > 1) {
+      remaining >>= 1;
+      ++bits;
+    }
+    return bits;
+  }
+
+  void CheckCurveBitBudget(const int bits, const BlockIndexScheme scheme) {
+    if ((bits * sim::ndim) > 63) {
+      throw std::runtime_error(std::string("block index scheme '") +
+                               block_index::Name(scheme) +
+                               "' exceeds 63 curve bits; reduce block counts");
+    }
+  }
+
+  std::uint64_t MortonKey(const std::array<int, 3>& logical, const int bits) {
+    if constexpr (sim::ndim == 1) {
+      return static_cast<std::uint64_t>(logical[0]);
+    }
+    if (bits == 0) {
+      return 0;
+    }
+
+    std::uint64_t key = 0;
+    for (int bit = 0; bit < bits; ++bit) {
+      for (int dim = 0; dim < sim::ndim; ++dim) {
+        const auto value =
+            static_cast<std::uint64_t>((logical[ArrayIndex(dim)] >> bit) & 1);
+        key |= value << ((bit * sim::ndim) + dim);
+      }
+    }
+    return key;
+  }
+
+  std::uint64_t HilbertKey(std::array<int, 3> logical, const int bits) {
+    if constexpr (sim::ndim == 1) {
+      return static_cast<std::uint64_t>(logical[0]);
+    }
+    if (bits == 0) {
+      return 0;
+    }
+
+    std::array<std::uint64_t, 3> axes = {static_cast<std::uint64_t>(logical[0]),
+                                         static_cast<std::uint64_t>(logical[1]),
+                                         static_cast<std::uint64_t>(logical[2])};
+    const std::uint64_t highest_bit = std::uint64_t{1} << (bits - 1);
+
+    for (std::uint64_t q = highest_bit; q > 1; q >>= 1) {
+      const std::uint64_t p = q - 1;
+      for (int dim = 0; dim < sim::ndim; ++dim) {
+        if ((axes[ArrayIndex(dim)] & q) != 0U) {
+          axes[0] ^= p;
+        } else {
+          const std::uint64_t flip = (axes[0] ^ axes[ArrayIndex(dim)]) & p;
+          axes[0] ^= flip;
+          axes[ArrayIndex(dim)] ^= flip;
+        }
+      }
+    }
+
+    for (int dim = 1; dim < sim::ndim; ++dim) {
+      axes[ArrayIndex(dim)] ^= axes[ArrayIndex(dim - 1)];
+    }
+
+    std::uint64_t transform = 0;
+    for (std::uint64_t q = highest_bit; q > 1; q >>= 1) {
+      if ((axes[ArrayIndex(sim::ndim - 1)] & q) != 0U) {
+        transform ^= q - 1;
+      }
+    }
+    for (int dim = 0; dim < sim::ndim; ++dim) {
+      axes[ArrayIndex(dim)] ^= transform;
+    }
+
+    std::uint64_t key = 0;
+    for (int bit = bits - 1; bit >= 0; --bit) {
+      for (int dim = 0; dim < sim::ndim; ++dim) {
+        key <<= 1;
+        key |= (axes[ArrayIndex(dim)] >> bit) & 1U;
+      }
+    }
+    return key;
   }
 
 }  // namespace
@@ -74,6 +188,7 @@ Mesh::Mesh(SimulationConfig config, const ParallelContext* parallel)
   block_counts_[1] = (sim::ndim >= 2) ? config_.nx2 / block::nx2 : 1;
   block_counts_[2] = (sim::ndim >= 3) ? config_.nx3 / block::nx3 : 1;
   total_blocks_ = block_counts_[0] * block_counts_[1] * block_counts_[2];
+  InitializeBlockIndexMap();
   InitializeBlocks();
 }
 
@@ -172,9 +287,60 @@ int Mesh::RankOfBlock(const std::array<int, 3>& logical) const {
   return BlockOwner(GlobalIdOfBlock(logical));
 }
 
+/** @brief Return the row-major lookup index for one logical block coordinate. */
+int Mesh::LogicalLinearIndex(const std::array<int, 3>& logical) const {
+  return RowMajorIndex(logical, block_counts_);
+}
+
 /** @brief Flatten logical block coordinates into a unique global block id. */
 int Mesh::GlobalIdOfBlock(const std::array<int, 3>& logical) const {
-  return logical[0] + (block_counts_[0] * (logical[1] + (block_counts_[1] * logical[2])));
+  return logical_to_gid_.at(static_cast<std::size_t>(LogicalLinearIndex(logical)));
+}
+
+/** @brief Precompute the configured mapping from logical coordinates to compact gids. */
+void Mesh::InitializeBlockIndexMap() {
+  logical_to_gid_.assign(static_cast<std::size_t>(total_blocks_), -1);
+  if (block_index::scheme == BlockIndexScheme::row_major) {
+    for (int bk = 0; bk < block_counts_[2]; ++bk) {
+      for (int bj = 0; bj < block_counts_[1]; ++bj) {
+        for (int bi = 0; bi < block_counts_[0]; ++bi) {
+          const std::array<int, 3> logical{bi, bj, bk};
+          logical_to_gid_.at(static_cast<std::size_t>(LogicalLinearIndex(logical))) =
+              LogicalLinearIndex(logical);
+        }
+      }
+    }
+    return;
+  }
+
+  const int padded_extent = NextPowerOfTwo(MaxActiveBlockCount(block_counts_));
+  const int bits = BitsForExtent(padded_extent);
+  CheckCurveBitBudget(bits, block_index::scheme);
+
+  std::vector<std::pair<std::uint64_t, int>> ordered;
+  ordered.reserve(static_cast<std::size_t>(total_blocks_));
+  for (int bk = 0; bk < block_counts_[2]; ++bk) {
+    for (int bj = 0; bj < block_counts_[1]; ++bj) {
+      for (int bi = 0; bi < block_counts_[0]; ++bi) {
+        const std::array<int, 3> logical{bi, bj, bk};
+        const int logical_linear = LogicalLinearIndex(logical);
+        const std::uint64_t key = (block_index::scheme == BlockIndexScheme::morton)
+                                      ? MortonKey(logical, bits)
+                                      : HilbertKey(logical, bits);
+        ordered.emplace_back(key, logical_linear);
+      }
+    }
+  }
+  std::ranges::sort(ordered, [](const auto& lhs, const auto& rhs) {
+    if (lhs.first != rhs.first) {
+      return lhs.first < rhs.first;
+    }
+    return lhs.second < rhs.second;
+  });
+  for (std::size_t gid = 0; gid < ordered.size(); ++gid) {
+    logical_to_gid_.at(static_cast<std::size_t>(ordered[gid].second)) =
+        static_cast<int>(gid);
+  }
 }
 
 /**
