@@ -2,6 +2,9 @@
 
 # External tools/executables
 
+PATH := /Users/msbc/environments/work-env/.venv/bin:/opt/homebrew/bin:/opt/homebrew/opt/open-mpi/bin:/opt/homebrew/opt/hdf5/bin:/usr/local/bin:/usr/local/opt/open-mpi/bin:/usr/local/opt/hdf5/bin:$(PATH)
+export PATH
+
 PYTHON ?= python3
 CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
@@ -106,9 +109,12 @@ endif
 CXX = mpicxx
 CPPFLAGS := -Isrc
 CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
-LDFLAGS :=
-HDF5_SHOW := $(shell h5c++ -show)
-HDF5_LDLIBS := $(wordlist 2,$(words $(HDF5_SHOW)),$(HDF5_SHOW))
+HDF5_SHOW := $(shell PATH="$(PATH)" h5c++ -show)
+HDF5_CPPFLAGS := $(filter -I%,$(HDF5_SHOW))
+HDF5_LDFLAGS := $(filter -L% -Wl%,$(HDF5_SHOW))
+HDF5_LDLIBS := $(filter -l%,$(HDF5_SHOW))
+CPPFLAGS += $(HDF5_CPPFLAGS)
+LDFLAGS := $(HDF5_LDFLAGS)
 LDLIBS := $(HDF5_LDLIBS)
 
 # Flux solver
