@@ -6,6 +6,7 @@
 #ifndef PROBLEM_HPP
 #define PROBLEM_HPP
 
+#include "boundary.hpp"
 #include "decs.hpp"
 #include "hydro.hpp"
 #include "mesh.hpp"
@@ -23,6 +24,18 @@ namespace problem {
   [[nodiscard]] const char* Name();
 
   void InitializeBlock(const SimulationConfig& config, MeshBlock* block);
+
+  /**
+   * @brief Optionally fill a physical boundary with problem-specific ghost values.
+   * @param config Global simulation configuration.
+   * @param block Block whose ghost cells may be modified.
+   * @param face Exterior face being filled.
+   * @param type Configured boundary condition for the face.
+   * @param time Current simulation time.
+   * @return `true` when the problem generator handled the boundary.
+   */
+  [[nodiscard]] bool FillBoundary(const SimulationConfig& config, MeshBlock* block,
+                                  Face face, BoundaryType type, Real time);
 
   /**
    * @brief Inline helpers shared by concrete problem generators.
@@ -64,6 +77,22 @@ namespace problem {
     }
 
     /**
+     * @brief Convert a primitive state and store it into one block cell.
+     * @param block Block whose conserved array is updated.
+     * @param i Cell index along `x1`, including ghost zones.
+     * @param j Cell index along `x2`, including ghost zones.
+     * @param k Cell index along `x3`, including ghost zones.
+     * @param primitive Primitive state to store.
+     */
+    inline void StorePrimitive(MeshBlock* block, const int i, const int j, const int k,
+                               const HydroState& primitive) {
+      const HydroState conserved = hydro::PrimitiveToConserved(primitive);
+      for (int n = 0; n < sim::nvar; ++n) {
+        block->conserved(n, k, j, i) = conserved[ArrayIndex(n)];
+      }
+    }
+
+    /**
      * @brief Initialize all active cells in a block from a primitive-state callback.
      * @tparam Initializer Callable receiving `(i, j, k, x, y, z, primitive*)`.
      * @param block Block whose active zones are initialized.
@@ -91,10 +120,7 @@ namespace problem {
 
             initializer(i, j, k, x, y, z, &primitive);
 
-            const HydroState conserved = hydro::PrimitiveToConserved(primitive);
-            for (int n = 0; n < sim::nvar; ++n) {
-              block->conserved(n, k, j, i) = conserved[ArrayIndex(n)];
-            }
+            StorePrimitive(block, i, j, k, primitive);
           }
         }
       }

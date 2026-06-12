@@ -16,6 +16,7 @@
 #include "decs.hpp"
 #include "hydro.hpp"
 #include "mesh.hpp"
+#include "problem.hpp"
 
 namespace {
 
@@ -354,6 +355,10 @@ namespace boundary {
                 (neighbor[ArrayIndex(dim)] + mesh->block_counts()[ArrayIndex(dim)]) %
                 mesh->block_counts()[ArrayIndex(dim)];
           } else {
+            if (problem::FillBoundary(mesh->config(), &block, face, boundary_type,
+                                      mesh->time())) {
+              continue;
+            }
             FillPhysicalBoundary(&block, face, boundary_type);
             continue;
           }

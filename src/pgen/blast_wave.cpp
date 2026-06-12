@@ -3,6 +3,7 @@
  * @brief One-dimensional blast-wave tube initial conditions.
  */
 
+#include "../boundary.hpp"
 #include "../decs.hpp"
 #include "../hydro.hpp"
 #include "../mesh.hpp"
@@ -35,6 +36,16 @@ namespace problem {
         (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(0.01);
       }
     });
+  }
+
+  bool FillBoundary(const SimulationConfig& config, MeshBlock* block, const Face face,
+                    const BoundaryType type, const Real time) {
+    (void)config;
+    (void)block;
+    (void)face;
+    (void)type;
+    (void)time;
+    return false;
   }
 
 }  // namespace problem

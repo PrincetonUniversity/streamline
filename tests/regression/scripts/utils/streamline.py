@@ -165,6 +165,18 @@ def run_command(
 ) -> str:
     active_logger = logger or get_logger()
     env = dict(os.environ)
+    path_entries = [
+        "/opt/homebrew/bin",
+        "/opt/homebrew/opt/open-mpi/bin",
+        "/opt/homebrew/opt/hdf5/bin",
+        "/usr/local/bin",
+        "/usr/local/opt/open-mpi/bin",
+        "/usr/local/opt/hdf5/bin",
+    ]
+    existing_path = env.get("PATH", "")
+    env["PATH"] = os.pathsep.join(
+        [entry for entry in path_entries if os.path.isdir(entry)] + [existing_path]
+    )
     env.pop("MAKEFLAGS", None)
     env.pop("MFLAGS", None)
     env.pop("MAKELEVEL", None)
