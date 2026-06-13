@@ -13,33 +13,61 @@ VARIABLE_NAMES = ("density", "mom1", "mom2", "mom3", "energy")
 DEFAULT_SETTINGS = Path(__file__).resolve().parents[1] / "settings.mk"
 
 
+## In-memory representation of one stitched streamline output and its metadata.
 @dataclass(frozen=True)
 class StitchedOutput:
+    ## Backing array or file-backed object holding the stitched conserved state.
     data: Any
-    ndim: int
+    ## Active spatial dimensionality of the simulation.
+    _ndim: int
+    ## Number of conserved variables stored in the leading array axis.
     nvar: int
+    ## Output step index stored in the HDF5 metadata.
     step: int
+    ## Simulation time associated with the stitched output.
     time: float
+    ## Problem-generator name recorded in the output metadata.
     problem: str
+    ## Active cell counts per block in `(x1, x2, x3)` order.
     block_shape: tuple[int, int, int]
+    ## Number of blocks present in `(x1, x2, x3)` order.
     block_counts: tuple[int, int, int]
+    ## Global lower domain bounds in `(x1, x2, x3)` order.
     lower: tuple[float, float, float]
+    ## Global upper domain bounds in `(x1, x2, x3)` order.
     upper: tuple[float, float, float]
 
+    ## Return `self` so stitched outputs can be used as context managers.
+    #  @return This stitched output instance.
     def __enter__(self) -> StitchedOutput:
         return self
 
+    ## Return the active spatial dimensionality of the simulation.
+    #  @return Number of active spatial dimensions.
+    @property
+    def ndim(self) -> int:
+        return self._ndim
+
+    ## Close the backing data object when it exposes a callable `close` method.
+    #  @return `None`.
     def close(self) -> None:
         data = self.data
         close = getattr(data, "close", None)
         if callable(close):
             close()
 
+    ## Close the backing data object and propagate any exception from the context body.
+    #  @param exc_type Exception type raised inside the context, if any.
+    #  @param exc_value Exception instance raised inside the context, if any.
+    #  @param traceback Traceback associated with the raised exception, if any.
+    #  @return `False` so context-manager exceptions are not suppressed.
     def __exit__(self, exc_type: Any, exc_value: Any, traceback: Any) -> bool:
         self.close()
         return False
 
     @property
+    ## Return the active grid shape with trailing singleton axes omitted.
+    #  @return Active domain shape ordered as `(x1,)`, `(x2, x1)`, or `(x3, x2, x1)`.
     def active_shape(self) -> tuple[int, ...]:
         if self.ndim == 1:
             return (self.data.shape[-1],)
@@ -48,6 +76,8 @@ class StitchedOutput:
         return (self.data.shape[-3], self.data.shape[-2], self.data.shape[-1])
 
     @property
+    ## Return cell-centered coordinate arrays for each active spatial axis.
+    #  @return Tuple of coordinate arrays ordered from `x1` to the highest active axis.
     def coordinates(self) -> tuple[np.ndarray, ...]:
         np = _require_numpy()
         axes = []
@@ -252,7 +282,7 @@ def stitch_output(
 
     return StitchedOutput(
         data=stitched,
-        ndim=metadata["ndim"],
+        _ndim=metadata["ndim"],
         nvar=metadata["nvar"],
         step=metadata["step"],
         time=metadata["time"],
