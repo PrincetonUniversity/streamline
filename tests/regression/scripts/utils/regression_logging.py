@@ -9,7 +9,9 @@ STREAMLINE_LEVEL = 22
 LEVEL_NAMES = ("debug", "stream", "info", "make", "warning", "error", "critical")
 
 
+## Formatter that colorizes regression log level names and logger suffixes.
 class LevelColorFormatter(logging.Formatter):
+    ## ANSI color escapes keyed by log level.
     COLORS = {
         logging.DEBUG: "\033[36m",
         MAKE_LEVEL: "\033[34m",
@@ -19,9 +21,14 @@ class LevelColorFormatter(logging.Formatter):
         logging.ERROR: "\033[31m",
         logging.CRITICAL: "\033[41m",
     }
+    ## ANSI reset escape sequence.
     RESET = "\033[0m"
+    ## ANSI dim escape sequence used for logger names.
     DIM = "\033[2m"
 
+    ## Return one colorized log record string without mutating the caller's record permanently.
+    #  @param record Log record being formatted.
+    #  @return Formatted log line with ANSI escape sequences applied.
     def format(self, record: logging.LogRecord) -> str:
         original_levelname = record.levelname
         original_name = record.name

@@ -18,18 +18,25 @@ HIGHLIGHT_PATTERN = re.compile(
 )
 
 
+## Ordered stage definition for `tools/run_test_all.py`.
 @dataclass
 class Step:
+    ## Human-readable stage name shown in progress and summary output.
     name: str
+    ## Command vector executed for the stage.
     command: list[str]
+    ## Environment variable overrides applied only while this stage runs.
     env_updates: dict[str, str | None] = field(default_factory=dict)
 
 
+## Result record captured after one `Step` completes.
 @dataclass
 class StepResult:
     step: Step
     returncode: int
+    ## Deduplicated failure-oriented log lines captured during execution.
     highlights: list[str]
+    ## Trailing output lines retained for fallback failure summaries.
     tail: list[str]
 
 
