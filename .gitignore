@@ -64,8 +64,8 @@ meshtest.dat
 # genhtml test case description format produced by gendesc
 *.desc
 
-# compiled documentation
-docs/build
+# generated artifacts
+artifacts/
 
 # regression artifacts
 tests/regression/bin/

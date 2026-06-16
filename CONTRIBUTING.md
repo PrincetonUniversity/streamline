@@ -106,7 +106,7 @@ commands that were run and any intentionally skipped checks.
 Repository documentation currently lives in a few places:
 
 - `README.md` for setup and high-level usage
-- `docs/` for repo-local notes such as Python bindings
+- `gen_docs/` for repo-local notes such as Python bindings
 - the GitHub Wiki for broader project documentation
 - Doxygen output generated from source comments via `make docs`
 

@@ -185,7 +185,7 @@ or
 python tools/build_pybind_module.py
 ```
 
-The built extension is written under `build/pybind11/`. More detail is in [docs/python_bindings.md](docs/python_bindings.md).
+The built extension is written under `build/pybind11/`. More detail is in [gen_docs/python_bindings.md](gen_docs/python_bindings.md).
 
 ## Documentation
 
@@ -195,9 +195,9 @@ Generate API docs with Doxygen:
 make docs
 ```
 
-The generated output goes under `docs/build/doxygen/`. Warnings are written to:
+The generated output goes under `artifacts/docs/`. Warnings are written to:
 
-- [docs/build/doxygen/doxygen-warnings.log](docs/build/doxygen/doxygen-warnings.log)
+- [artifacts/docs/doxygen-warnings.log](artifacts/docs/doxygen-warnings.log)
 
 Enforce documentation coverage in CI or local checks with:
 
@@ -206,6 +206,14 @@ make docs-check
 ```
 
 `docs-check` fails when Doxygen reports undocumented symbols, incomplete parameter or return documentation, undocumented enum values, or other documentation errors.
+
+Generate visual smoke-test artifacts for the core problem generators with:
+
+```bash
+make vis-test
+```
+
+The target writes one PNG per core problem generator under `artifacts/vis/`.
 
 ## Style
 
@@ -245,4 +253,5 @@ To keep Doxygen coverage healthy in this repo:
 - `tests/regression/`: regression harness
 - `tests/python/`: Python binding tests
 - `tools/`: build and visualization utilities
-- `docs/`: project documentation
+- `gen_docs/`: project documentation sources
+- `artifacts/`: generated documentation and visualization outputs

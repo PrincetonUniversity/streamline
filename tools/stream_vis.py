@@ -294,6 +294,14 @@ def stitch_output(
     )
 
 
+def _active_variable_names(nvar: int) -> tuple[str, ...]:
+    if nvar == 3:
+        return ("density", "mom1", "energy")
+    if nvar == 4:
+        return ("density", "mom1", "mom2", "energy")
+    return VARIABLE_NAMES[:nvar]
+
+
 def _variable_index(var: int | str, nvar: int) -> int:
     if isinstance(var, int):
         index = var
@@ -301,7 +309,7 @@ def _variable_index(var: int | str, nvar: int) -> int:
         if var.isdigit():
             index = int(var)
         else:
-            names = VARIABLE_NAMES[:nvar]
+            names = _active_variable_names(nvar)
             if var not in names:
                 raise ValueError(f"unknown variable '{var}', expected one of {names} or an index")
             index = names.index(var)
@@ -326,7 +334,8 @@ def plot_output(
         fig, ax = plt.subplots()
         ax.plot(x, field[0, 0, :])
         ax.set_xlabel("x1")
-        ax.set_ylabel(VARIABLE_NAMES[var_index] if var_index < len(VARIABLE_NAMES) else f"var{var_index}")
+        variable_names = _active_variable_names(stitched.nvar)
+        ax.set_ylabel(variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
         return fig, ax
 
@@ -335,7 +344,8 @@ def plot_output(
         image = field[0, :, :]
         fig, ax = plt.subplots()
         mesh = ax.pcolormesh(x1, x2, image, shading="nearest", cmap=cmap)
-        fig.colorbar(mesh, ax=ax, label=VARIABLE_NAMES[var_index] if var_index < len(VARIABLE_NAMES) else f"var{var_index}")
+        variable_names = _active_variable_names(stitched.nvar)
+        fig.colorbar(mesh, ax=ax, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         ax.set_xlabel("x1")
         ax.set_ylabel("x2")
         ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
@@ -370,7 +380,8 @@ def plot_output(
 
     fig, ax = plt.subplots()
     mesh = ax.pcolormesh(x_coord, y_coord, image, shading="nearest", cmap=cmap)
-    fig.colorbar(mesh, ax=ax, label=VARIABLE_NAMES[var_index] if var_index < len(VARIABLE_NAMES) else f"var{var_index}")
+    variable_names = _active_variable_names(stitched.nvar)
+    fig.colorbar(mesh, ax=ax, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.set_title(f"step={stitched.step} time={stitched.time:.6g} slice axis={axis} index={slice_index}")
