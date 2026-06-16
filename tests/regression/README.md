@@ -20,6 +20,7 @@ python tests/regression/run_tests.py hydro/sod
 python tests/regression/run_tests.py pgen/presets
 python tests/regression/run_tests.py --log-level stream mpi/linwave
 make regression
+make vis-test
 ```
 
 Runner usage:
@@ -51,3 +52,6 @@ Each test module must define:
 The runner restores the original `settings.mk` after each test and builds into
 `tests/regression/bin/` and `tests/regression/obj/` so the main workspace build
 artifacts are left untouched.
+
+The visual suite writes final PNG artifacts for the core problem generators under
+`artifacts/vis/`.

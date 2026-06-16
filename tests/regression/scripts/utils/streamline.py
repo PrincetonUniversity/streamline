@@ -13,6 +13,8 @@ from scripts.utils import regression_logging
 
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
+ARTIFACTS_DIR = REPO_ROOT / "artifacts"
+VIS_ARTIFACTS_DIR = ARTIFACTS_DIR / "vis"
 REGRESSION_ROOT = REPO_ROOT / "tests" / "regression"
 INPUTS_DIR = REPO_ROOT / "inputs"
 SETTINGS_PATH = REGRESSION_ROOT / "settings.mk"
@@ -76,6 +78,19 @@ def clean_runtime_dirs() -> None:
         if path.exists():
             shutil.rmtree(path)
     reset_runtime_dirs()
+
+
+def ensure_artifacts_dir(path: Path) -> Path:
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def vis_artifact_dir() -> Path:
+    return ensure_artifacts_dir(VIS_ARTIFACTS_DIR)
+
+
+def vis_artifact_path(name: str) -> Path:
+    return vis_artifact_dir() / f"{name}.png"
 
 
 def optional_setting_value(key: str) -> str | None:

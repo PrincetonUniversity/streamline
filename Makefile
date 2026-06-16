@@ -12,11 +12,15 @@ RUFF ?= ruff
 GIT ?= git
 DOXYGEN ?= doxygen
 UV ?= uv
+UV_CACHE_DIR ?= $(CURDIR)/artifacts/uv-cache
+XDG_CACHE_HOME ?= $(CURDIR)/artifacts/.cache
+MPLCONFIGDIR ?= $(CURDIR)/artifacts/matplotlib
+PROJECT_PYTHON_ENV := env XDG_CACHE_HOME=$(XDG_CACHE_HOME) MPLCONFIGDIR=$(MPLCONFIGDIR)
 
 # Configuration settings
 
-DOXYFILE ?= docs/Doxyfile
-DOXY_WARN_LOG ?= docs/build/doxygen/doxygen-warnings.log
+DOXYFILE ?= gen_docs/Doxyfile
+DOXY_WARN_LOG ?= artifacts/docs/doxygen-warnings.log
 XHOST ?= xhost
 
 # Setup file
@@ -165,19 +169,19 @@ PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 ifeq ($(wildcard pyproject.toml),pyproject.toml)
 ifneq ($(shell command -v $(UV) 2>/dev/null),)
-PROJECT_PYTHON := $(UV) run python
+PROJECT_PYTHON := $(PROJECT_PYTHON_ENV) UV_CACHE_DIR=$(UV_CACHE_DIR) $(UV) run python
 else
-PROJECT_PYTHON := $(PYTHON)
+PROJECT_PYTHON := $(PROJECT_PYTHON_ENV) $(PYTHON)
 endif
 else
-PROJECT_PYTHON := $(PYTHON)
+PROJECT_PYTHON := $(PROJECT_PYTHON_ENV) $(PYTHON)
 endif
 
 PYBIND_PYTHON := $(PROJECT_PYTHON)
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression pybind pybind-test format-check format-fix \
+.PHONY : all dirs clean test regression vis-test pybind pybind-test format-check format-fix \
          tidy clang-tidy ruff style full-test test-all docs docs-check
 .NOTPARALLEL: full-test
 
@@ -223,6 +227,9 @@ test : all
 
 regression :
 	$(PROJECT_PYTHON) tests/regression/run_tests.py
+
+vis-test :
+	$(PROJECT_PYTHON) tests/regression/run_tests.py vis
 
 pybind :
 	$(PYBIND_PYTHON) tools/build_pybind_module.py
