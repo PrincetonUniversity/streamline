@@ -1,3 +1,6 @@
+## @file
+## Exercise the pybind11 hydro extension through Python integration tests.
+
 from __future__ import annotations
 
 import importlib.util
@@ -10,13 +13,18 @@ from pathlib import Path
 
 import numpy as np
 
-
+## Repository root used to locate the build script and compiled extension.
 REPO_ROOT = Path(__file__).resolve().parents[2]
+## Helper script that builds the local pybind11 module on demand.
 BUILD_SCRIPT = REPO_ROOT / "tools" / "build_pybind_module.py"
+## Directory where the compiled extension is written.
 BUILD_DIR = REPO_ROOT / "build" / "pybind11"
+## Platform-specific extension suffix for Python extension modules.
 EXT_SUFFIX = sysconfig.get_config_var("EXT_SUFFIX")
 
 
+## Build or load the local pybind11 module and return the imported extension.
+#  @return Imported `_streamline_hydro` extension module.
 def load_extension():
     if not EXT_SUFFIX:
         raise RuntimeError("Python EXT_SUFFIX is not available")
@@ -34,7 +42,7 @@ def load_extension():
     spec.loader.exec_module(module)
     return module
 
-
+## Imported hydro helper extension under test.
 hydro = load_extension()
 
 

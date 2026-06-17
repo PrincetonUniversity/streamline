@@ -1,1 +1,2 @@
-# Package marker for regression tests.
+## @file
+## Package marker for the grouped streamline regression test suites.

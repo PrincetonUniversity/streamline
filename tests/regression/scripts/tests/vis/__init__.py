@@ -1,1 +1,2 @@
-# Package marker for visualization regression tests.
+## @file
+## Package marker for visualization smoke-test cases.

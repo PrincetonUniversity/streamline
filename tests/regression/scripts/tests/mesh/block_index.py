@@ -1,3 +1,7 @@
+## @file
+## Block-index regression test definition for stitched mesh output layouts.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -104,3 +108,4 @@ def run() -> None:
 
 def analyze() -> bool:
     return all(passed for _, passed in RESULTS)
+## @endcond

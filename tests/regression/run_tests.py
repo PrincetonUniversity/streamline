@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+## @file
+## Regression test runner that discovers and executes the scripted test suites.
+## @cond DOXYGEN_SKIP_INTERNAL
 
 from __future__ import annotations
 
@@ -121,3 +124,4 @@ def main(argv: list[str]) -> int:
 
 if __name__ == "__main__":
     sys.exit(main(sys.argv[1:]))
+## @endcond

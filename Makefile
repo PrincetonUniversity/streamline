@@ -182,7 +182,7 @@ PYBIND_PYTHON := $(PROJECT_PYTHON)
 # Generally useful targets
 
 .PHONY : all dirs clean test regression vis-test pybind pybind-test format-check format-fix \
-         tidy clang-tidy ruff style full-test test-all docs docs-check
+         tidy clang-tidy ruff style full-test test-all docs docs-check docs-file-list-check
 .NOTPARALLEL: full-test
 
 all : dirs $(EXECUTABLE)
@@ -220,7 +220,10 @@ docs : $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
 	fi; \
 	exit $$status
 
-docs-check : docs
+docs-file-list-check : docs
+	$(PYTHON) gen_docs/check_file_list.py artifacts/docs/html $(CPP_STYLE_FILES) $(PY_STYLE_FILES)
+
+docs-check : docs docs-file-list-check
 
 test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test

@@ -1,3 +1,7 @@
+## @file
+## Input-preset regression test definition and validation helpers.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 from scripts.utils import regression_logging
@@ -28,3 +32,4 @@ def run() -> None:
 
 def analyze() -> bool:
     return all(passed for _, passed in RESULTS)
+## @endcond

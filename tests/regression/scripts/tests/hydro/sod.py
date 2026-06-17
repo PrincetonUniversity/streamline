@@ -1,3 +1,7 @@
+## @file
+## Sod shock-tube regression test definition and exact-solution checks.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import numpy as np
@@ -187,3 +191,4 @@ def run() -> None:
 
 def analyze() -> bool:
     return PASSED
+## @endcond

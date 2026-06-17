@@ -1,3 +1,7 @@
+## @file
+## Linear-wave convergence regression test definition and analysis helpers.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import numpy as np
@@ -84,3 +88,4 @@ def run() -> None:
 
 def analyze() -> bool:
     return PASSED
+## @endcond

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+## @file
+## Output stitching and plotting utility for streamline visualization workflows.
+## @cond DOXYGEN_SKIP_INTERNAL
 
 from __future__ import annotations
 
@@ -459,3 +462,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+## @endcond

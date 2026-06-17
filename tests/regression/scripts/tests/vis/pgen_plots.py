@@ -1,3 +1,7 @@
+## @file
+## Visualization smoke-test definition for problem-generator plotting outputs.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import os
@@ -85,3 +89,4 @@ def run() -> None:
 
 def analyze() -> bool:
     return all(passed for _, _, passed in RESULTS)
+## @endcond

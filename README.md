@@ -189,7 +189,8 @@ The built extension is written under `build/pybind11/`. More detail is in [gen_d
 
 ## Documentation
 
-Generate API docs with Doxygen:
+Generate API docs with Doxygen, including the Python sources under `tools/`,
+`tests/`, and `python_bindings`:
 
 ```bash
 make docs
@@ -205,7 +206,7 @@ Enforce documentation coverage in CI or local checks with:
 make docs-check
 ```
 
-`docs-check` fails when Doxygen reports undocumented symbols, incomplete parameter or return documentation, undocumented enum values, or other documentation errors.
+`docs-check` fails when Doxygen reports undocumented symbols, incomplete parameter or return documentation, undocumented enum values, other documentation errors, or when a style-checked source file is missing from the generated Doxygen file list.
 
 Generate visual smoke-test artifacts for the core problem generators with:
 
