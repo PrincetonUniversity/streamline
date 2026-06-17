@@ -1,1 +1,2 @@
-# Package marker for MPI regression tests.
+## @file
+## Package marker for MPI-focused regression test cases.

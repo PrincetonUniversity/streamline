@@ -1,1 +1,2 @@
-# Package marker for pgen regression tests.
+## @file
+## Package marker for problem-generator regression test cases.

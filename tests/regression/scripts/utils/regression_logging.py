@@ -1,3 +1,7 @@
+## @file
+## Shared logging configuration used by the streamline regression test harness.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import logging
@@ -118,3 +122,4 @@ def get_logger(name: str | None = None) -> logging.Logger:
     if normalized.startswith(LOGGER_NAME):
         return logging.getLogger(normalized)
     return logging.getLogger(f"{LOGGER_NAME}.{normalized}")
+## @endcond

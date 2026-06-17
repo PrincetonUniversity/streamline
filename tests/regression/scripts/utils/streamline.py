@@ -1,3 +1,7 @@
+## @file
+## Shared filesystem, build, run, and HDF5 helpers for regression test scripts.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import logging
@@ -354,3 +358,4 @@ def active_line_density_velocity_pressure(prefix: Path, output_index: int) -> tu
 
 def max_abs_diff(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.max(np.abs(a - b)))
+## @endcond

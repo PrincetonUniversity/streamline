@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+## @file
+## Build helper for the local pybind11 extension used by the Python test surface.
+## @cond DOXYGEN_SKIP_INTERNAL
 
 from __future__ import annotations
 
@@ -251,3 +254,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+## @endcond

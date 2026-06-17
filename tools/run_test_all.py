@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+## @file
+## Run the main local verification stages and summarize failures compactly.
 
 from __future__ import annotations
 
@@ -10,8 +12,9 @@ from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 
-
+## Repository root used as the working directory for all verification stages.
 REPO_ROOT = Path(__file__).resolve().parents[1]
+## Regex used to retain high-signal failure lines from command output.
 HIGHLIGHT_PATTERN = re.compile(
     r"(error|failed|failure|traceback|assert|exception|make: \*\*\*)",
     re.IGNORECASE,
@@ -40,6 +43,9 @@ class StepResult:
     tail: list[str]
 
 
+## Run one verification stage, stream its output, and capture a compact result record.
+#  @param step Stage definition to execute.
+#  @return Result object containing exit status and condensed failure context.
 def run_step(step: Step) -> StepResult:
     print(f"\n==> Running {step.name}")
     print(f"    {' '.join(step.command)}")
@@ -79,6 +85,9 @@ def run_step(step: Step) -> StepResult:
     return StepResult(step=step, returncode=returncode, highlights=highlights[-12:], tail=list(tail))
 
 
+## Print a stage-by-stage summary and return a process-style exit code.
+#  @param results Completed stage results in execution order.
+#  @return Zero when every stage passed, otherwise one.
 def summarize(results: list[StepResult]) -> int:
     failed = [result for result in results if result.returncode != 0]
     n_tst = max(len(result.step.name) for result in results)
@@ -108,6 +117,8 @@ def summarize(results: list[StepResult]) -> int:
     return 1
 
 
+## Execute the standard local verification sequence used by developers.
+#  @return Process exit code for the aggregated run.
 def main() -> int:
     make = os.environ.get("MAKE", "make")
     python = sys.executable

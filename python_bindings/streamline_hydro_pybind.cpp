@@ -1,3 +1,7 @@
+/// @file
+/// Pybind11 module entry point that exposes the streamline hydro helpers to Python.
+/// @cond DOXYGEN_SKIP_INTERNAL
+
 #include <pybind11/buffer_info.h>
 #include <pybind11/cast.h>
 #include <pybind11/detail/common.h>
@@ -300,3 +304,4 @@ PYBIND11_MODULE(_streamline_hydro, module) {
     return MakeOwnedNumpyFromStateArray(flux);
   });
 }
+/// @endcond
