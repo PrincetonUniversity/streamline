@@ -327,31 +327,44 @@ def plot_output(
     slice_index: int | None = None,
     axis: int = 2,
     cmap: str = "viridis",
+    plot_kwargs: dict[str, Any] | None = None,
+    subplot_kwargs: dict[str, Any] | None = None,
+    aspect: str | float | None = "equal",
 ) -> tuple[Any, Any]:
     plt = _require_matplotlib()
     var_index = _variable_index(var, stitched.nvar)
     field = stitched.data[var_index]
+    subplot_kwargs = subplot_kwargs or {}
+    plot_kwargs = plot_kwargs or {}
 
     if stitched.ndim == 1:
         x, = stitched.coordinates
-        fig, ax = plt.subplots()
-        ax.plot(x, field[0, 0, :])
+        fig, ax = plt.subplots(**subplot_kwargs)
+        if aspect is not None:
+            ax.set_aspect(aspect)
+        ax.plot(x, field[0, 0, :], **plot_kwargs)
         ax.set_xlabel("x1")
         variable_names = _active_variable_names(stitched.nvar)
         ax.set_ylabel(variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
+        ax.margins(tight=True)
         return fig, ax
 
+    opt = {"shading": "nearest", "cmap": cmap}
+    opt.update(plot_kwargs)
     if stitched.ndim == 2:
         x1, x2 = stitched.coordinates
         image = field[0, :, :]
-        fig, ax = plt.subplots()
-        mesh = ax.pcolormesh(x1, x2, image, shading="nearest", cmap=cmap)
+        fig, ax = plt.subplots(**subplot_kwargs)
+        if aspect is not None:
+            ax.set_aspect(aspect)
+        mesh = ax.pcolormesh(x1, x2, image, **opt)
         variable_names = _active_variable_names(stitched.nvar)
-        fig.colorbar(mesh, ax=ax, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         ax.set_xlabel("x1")
         ax.set_ylabel("x2")
         ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
+        ax.margins(tight=True)
+        plt.colorbar(mesh, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         return fig, ax
 
     if axis not in (0, 1, 2):
@@ -381,13 +394,16 @@ def plot_output(
         x_coord, y_coord = x1, x2
         xlabel, ylabel = "x1", "x2"
 
-    fig, ax = plt.subplots()
-    mesh = ax.pcolormesh(x_coord, y_coord, image, shading="nearest", cmap=cmap)
+    fig, ax = plt.subplots(**subplot_kwargs)
+    if aspect is not None:
+        ax.set_aspect(aspect)
+    mesh = ax.pcolormesh(x_coord, y_coord, image, **opt)
     variable_names = _active_variable_names(stitched.nvar)
-    fig.colorbar(mesh, ax=ax, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     ax.set_title(f"step={stitched.step} time={stitched.time:.6g} slice axis={axis} index={slice_index}")
+    ax.margins(tight=True)
+    plt.colorbar(label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
     return fig, ax
 
 
