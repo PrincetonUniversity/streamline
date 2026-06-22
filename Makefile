@@ -157,12 +157,6 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3) \
         -DBLOCK_INDEX_SCHEME=$(call block_index_scheme_code,$(BLOCK_INDEX_SCHEME))
 CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
-PYBIND11_TIDY_INCLUDES := $(shell $(PYTHON) -m pybind11 --includes 2>/dev/null)
-ifeq ($(strip $(PYBIND11_TIDY_INCLUDES)),)
-TIDY_CPP_STYLE_FILES := $(filter-out python_bindings/streamline_hydro_pybind.cpp,$(CPP_STYLE_FILES))
-else
-TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
-endif
 PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 
 ifeq ($(wildcard pyproject.toml),pyproject.toml)
@@ -173,6 +167,13 @@ PROJECT_PYTHON := $(PROJECT_PYTHON_ENV) $(PYTHON)
 endif
 else
 PROJECT_PYTHON := $(PROJECT_PYTHON_ENV) $(PYTHON)
+endif
+
+PYBIND11_TIDY_INCLUDES := $(shell $(PROJECT_PYTHON) -m pybind11 --includes 2>/dev/null)
+ifeq ($(strip $(PYBIND11_TIDY_INCLUDES)),)
+TIDY_CPP_STYLE_FILES := $(filter-out python_bindings/streamline_hydro_pybind.cpp,$(CPP_STYLE_FILES))
+else
+TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
 endif
 
 PYBIND_PYTHON := $(PROJECT_PYTHON)
@@ -219,7 +220,7 @@ docs : $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
 	exit $$status
 
 docs-file-list-check : docs
-	$(PYTHON) gen_docs/check_file_list.py artifacts/docs/html $(CPP_STYLE_FILES) $(PY_STYLE_FILES)
+	$(PROJECT_PYTHON) gen_docs/check_file_list.py artifacts/docs/html $(CPP_STYLE_FILES) $(PY_STYLE_FILES)
 
 docs-check : docs docs-file-list-check
 
