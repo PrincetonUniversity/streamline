@@ -113,6 +113,13 @@ endif
 CXX = mpicxx
 CPPFLAGS := -Isrc
 CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
+MPI_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
+	if command -v mpicxx >/dev/null 2>&1; then \
+		mpicxx --showme:compile; \
+	elif command -v mpic++ >/dev/null 2>&1; then \
+		mpic++ --showme:compile; \
+	fi'))
+MPI_CPPFLAGS := $(filter -I%,$(MPI_SHOW))
 HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 	if command -v h5c++ >/dev/null 2>&1; then \
 		h5c++ -show; \
@@ -126,7 +133,7 @@ HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 HDF5_CPPFLAGS := $(filter -I%,$(HDF5_SHOW))
 HDF5_LDFLAGS := $(filter -L% -Wl%,$(HDF5_SHOW))
 HDF5_LDLIBS := $(filter -l%,$(HDF5_SHOW))
-CPPFLAGS += $(HDF5_CPPFLAGS)
+CPPFLAGS += $(MPI_CPPFLAGS) $(HDF5_CPPFLAGS)
 LDFLAGS := $(HDF5_LDFLAGS)
 LDLIBS := $(HDF5_LDLIBS)
 
