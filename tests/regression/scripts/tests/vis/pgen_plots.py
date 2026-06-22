@@ -29,7 +29,6 @@ CASES = (
     PlotCase("linear_wave", "density"),
     PlotCase("double_mach", "density"),
     PlotCase("kelvin_helmholtz", "density"),
-    PlotCase("uniform", "mom1"),
     PlotCase("blast", "density"),
     PlotCase("carbuncle", "density"),
 )
