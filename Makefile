@@ -113,7 +113,16 @@ endif
 CXX = mpicxx
 CPPFLAGS := -Isrc
 CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
-HDF5_SHOW := $(shell PATH="$(PATH)" h5c++ -show)
+HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
+	if command -v h5c++ >/dev/null 2>&1; then \
+		h5c++ -show; \
+	elif command -v h5pcc >/dev/null 2>&1; then \
+		h5pcc -show; \
+	elif pkg-config --exists hdf5-openmpi >/dev/null 2>&1; then \
+		printf "%s %s" "$$(pkg-config --cflags hdf5-openmpi)" "$$(pkg-config --libs hdf5-openmpi)"; \
+	elif pkg-config --exists hdf5 >/dev/null 2>&1; then \
+		printf "%s %s" "$$(pkg-config --cflags hdf5)" "$$(pkg-config --libs hdf5)"; \
+	fi'))
 HDF5_CPPFLAGS := $(filter -I%,$(HDF5_SHOW))
 HDF5_LDFLAGS := $(filter -L% -Wl%,$(HDF5_SHOW))
 HDF5_LDLIBS := $(filter -l%,$(HDF5_SHOW))
