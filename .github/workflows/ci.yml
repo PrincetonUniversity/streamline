@@ -33,7 +33,12 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang-format clang-tidy libopenmpi-dev libhdf5-openmpi-dev
+          sudo apt-get install -y \
+            clang-format \
+            clang-tidy \
+            openmpi-bin \
+            libopenmpi-dev \
+            libhdf5-openmpi-dev
 
       - name: Sync Python dependencies
         run: uv sync --frozen --group dev
@@ -59,7 +64,11 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y doxygen libopenmpi-dev libhdf5-openmpi-dev
+          sudo apt-get install -y \
+            doxygen \
+            openmpi-bin \
+            libopenmpi-dev \
+            libhdf5-openmpi-dev
 
       - name: Sync Python dependencies
         run: uv sync --frozen --group dev
@@ -85,7 +94,12 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc build-essential libopenmpi-dev libhdf5-openmpi-dev openmpi-bin
+          sudo apt-get install -y \
+            bc \
+            build-essential \
+            openmpi-bin \
+            libopenmpi-dev \
+            libhdf5-openmpi-dev
 
       - name: Sync Python dependencies
         run: uv sync --frozen --group dev
