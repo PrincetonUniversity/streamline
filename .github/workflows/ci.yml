@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+
+env:
+  UV_CACHE_DIR: ${{ github.workspace }}/artifacts/uv-cache
+  XDG_CACHE_HOME: ${{ github.workspace }}/artifacts/.cache
+  MPLCONFIGDIR: ${{ github.workspace }}/artifacts/matplotlib
+
+jobs:
+  style:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-format clang-tidy libopenmpi-dev libhdf5-openmpi-dev
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run style checks
+        run: make style PYTHON="uv run python" RUFF="uv run ruff"
+
+  docs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y doxygen libopenmpi-dev libhdf5-openmpi-dev
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run documentation checks
+        run: make docs-check PYTHON="uv run python"
+
+  regression:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc build-essential libopenmpi-dev libhdf5-openmpi-dev openmpi-bin
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run regression tests
+        run: make regression PYTHON="uv run python"
