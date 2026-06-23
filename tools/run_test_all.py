@@ -35,7 +35,9 @@ class Step:
 ## Result record captured after one `Step` completes.
 @dataclass
 class StepResult:
+    ## Stage definition that was executed.
     step: Step
+    ## Process exit code returned by the stage command.
     returncode: int
     ## Deduplicated failure-oriented log lines captured during execution.
     highlights: list[str]
