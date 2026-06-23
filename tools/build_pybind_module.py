@@ -64,6 +64,7 @@ def compile_flags(settings: dict[str, str]) -> list[str]:
     return [
         "-O3",
         "-std=c++20",
+        "-fPIC",
         "-Wall",
         "-Wextra",
         "-Wconversion",
