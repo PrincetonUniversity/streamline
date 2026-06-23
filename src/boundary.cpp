@@ -229,16 +229,13 @@ namespace {
 
 }  // namespace
 
-/** @brief Convert a face enum to its coordinate direction index. */
 int FaceDimension(const Face face) {
   const int value = static_cast<int>(face);
   return value / 2;
 }
 
-/** @brief Report whether a face lies on the upper side of its axis. */
 bool FaceIsUpper(const Face face) { return static_cast<int>(face) % 2 == 1; }
 
-/** @brief Return the opposing face on the same coordinate axis. */
 Face OppositeFace(const Face face) {
   return FaceIsUpper(face) ? static_cast<Face>(static_cast<int>(face) - 1)
                            : static_cast<Face>(static_cast<int>(face) + 1);
