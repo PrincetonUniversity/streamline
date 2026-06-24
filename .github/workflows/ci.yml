@@ -144,7 +144,24 @@ jobs:
         run: make docs-check PYTHON="uv run python"
 
   regression:
-    runs-on: ubuntu-latest
+    name: Regression (${{ matrix.os }}, ${{ matrix.compiler_choice }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler_choice: g++
+            ompi_cxx: g++
+          - os: ubuntu-latest
+            compiler_choice: clang++
+            ompi_cxx: clang++
+          - os: ubuntu-latest
+            compiler_choice: icpx
+            ompi_cxx: icpx
+          - os: macos-latest
+            compiler_choice: clang++-apple
+            ompi_cxx: clang++
 
     steps:
       - name: Checkout code
@@ -158,18 +175,41 @@ jobs:
       - name: Set up uv
         uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
 
-      - name: Install system dependencies
+      - name: Install Ubuntu system dependencies
+        if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y \
             bc \
             build-essential \
+            clang \
             openmpi-bin \
             libopenmpi-dev \
             libhdf5-openmpi-dev
+
+      - name: Install Intel oneAPI compiler
+        if: matrix.compiler_choice == 'icpx'
+        run: |
+          wget -qO- https://apt.repos.intel.com/oneapi/intel-oneapi-archive-keyring.gpg | \
+            sudo gpg --dearmor -o /usr/share/keyrings/oneapi-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/oneapi-archive-keyring.gpg] https://apt.repos.intel.com/oneapi all main" | \
+            sudo tee /etc/apt/sources.list.d/oneAPI.list
+          sudo apt-get update
+          sudo apt-get install -y intel-oneapi-dpcpp-cpp-compiler
+          echo "/opt/intel/oneapi/compiler/latest/bin" >> "$GITHUB_PATH"
+
+      - name: Install macOS system dependencies
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          brew install bc open-mpi hdf5
 
       - name: Sync Python dependencies
         run: uv sync --frozen --group dev
 
       - name: Run regression tests
+        env:
+          COMPILER_CHOICE: ${{ matrix.compiler_choice }}
+          OMPI_CXX: ${{ matrix.ompi_cxx }}
         run: make regression PYTHON="uv run python"
