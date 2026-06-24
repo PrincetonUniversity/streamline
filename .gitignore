@@ -68,6 +68,10 @@ meshtest.dat
 # generated artifacts
 artifacts/
 
+# Python bytecode caches
+__pycache__/
+*.pyc
+
 # regression artifacts
 tests/regression/bin/
 tests/regression/obj/
