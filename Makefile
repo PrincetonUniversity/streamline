@@ -130,7 +130,7 @@ HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 	fi'))
 HDF5_CPPFLAGS := $(filter -I%,$(HDF5_SHOW))
 HDF5_LDFLAGS := $(filter -L% -Wl%,$(HDF5_SHOW))
-HDF5_LDLIBS := $(filter -l% /%,$(HDF5_SHOW))
+HDF5_LDLIBS := $(filter-out %/mpicc %/mpicxx %/mpic++,$(filter -l% /%,$(HDF5_SHOW)))
 CPPFLAGS += $(MPI_CPPFLAGS) $(HDF5_CPPFLAGS)
 LDFLAGS := $(HDF5_LDFLAGS)
 LDLIBS := $(HDF5_LDLIBS)
