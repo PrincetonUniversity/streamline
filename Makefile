@@ -109,7 +109,7 @@ endif
 # General compiler specifications
 
 CXX = mpicxx
-CPPFLAGS := -Isrc
+CPPFLAGS := -Isrc -DOMPI_SKIP_MPICXX=1 -DMPICH_SKIP_MPICXX=1
 CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
 MPI_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 	if command -v mpicxx >/dev/null 2>&1; then \
@@ -119,12 +119,12 @@ MPI_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 	fi'))
 MPI_CPPFLAGS := $(filter -I%,$(MPI_SHOW))
 HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
-	if command -v h5c++ >/dev/null 2>&1; then \
-		h5c++ -show; \
-	elif command -v h5pcc >/dev/null 2>&1; then \
+	if command -v h5pcc >/dev/null 2>&1; then \
 		h5pcc -show; \
 	elif pkg-config --exists hdf5-openmpi >/dev/null 2>&1; then \
 		printf "%s %s" "$$(pkg-config --cflags hdf5-openmpi)" "$$(pkg-config --libs hdf5-openmpi)"; \
+	elif command -v h5c++ >/dev/null 2>&1; then \
+		h5c++ -show; \
 	elif pkg-config --exists hdf5 >/dev/null 2>&1; then \
 		printf "%s %s" "$$(pkg-config --cflags hdf5)" "$$(pkg-config --libs hdf5)"; \
 	fi'))
