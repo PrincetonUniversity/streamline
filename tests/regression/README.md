@@ -18,15 +18,17 @@ Or run selected suites / tests:
 python tests/regression/run_tests.py hydro
 python tests/regression/run_tests.py hydro/sod
 python tests/regression/run_tests.py pgen/presets
+python tests/regression/run_tests.py --coverage hydro/sod
 python tests/regression/run_tests.py --log-level stream mpi/linwave
 make regression
+make regression REGRESSION_ARGS=--coverage
 make vis-test
 ```
 
 Runner usage:
 
 ```bash
-python tests/regression/run_tests.py [--log-level LEVEL] [suite ...] [suite/test ...]
+python tests/regression/run_tests.py [--coverage] [--log-level LEVEL] [suite ...] [suite/test ...]
 ```
 
 Accepted `--log-level` values match `tests/regression/scripts/utils/regression_logging.py`:
@@ -42,6 +44,13 @@ and solver stdout/stderr through a custom `STREAM` level. Because the default
 threshold is `make`, a plain run shows compilation output and failures without
 the extra per-test progress chatter. Use `--log-level info` or `--log-level debug`
 when you want the runner's discovery/selection messages as well.
+
+Use `--coverage` when you want regression builds instrumented with compiler
+coverage flags. The flag applies only to the regression-only build under
+`tests/regression/bin/` and `tests/regression/obj/`, writes a coverage summary to
+`artifacts/coverage/regression/summary.md`, accumulates line coverage across all
+selected regression tests in that run, and `make regression` can forward it with
+`REGRESSION_ARGS=--coverage`.
 
 Each test module must define:
 
