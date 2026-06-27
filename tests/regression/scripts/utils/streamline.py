@@ -10,6 +10,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -19,6 +20,7 @@ from scripts.utils import regression_logging
 REPO_ROOT = Path(__file__).resolve().parents[4]
 ARTIFACTS_DIR = REPO_ROOT / "artifacts"
 VIS_ARTIFACTS_DIR = ARTIFACTS_DIR / "vis"
+REGRESSION_COVERAGE_DIR = ARTIFACTS_DIR / "coverage" / "regression"
 REGRESSION_ROOT = REPO_ROOT / "tests" / "regression"
 INPUTS_DIR = REPO_ROOT / "inputs"
 SETTINGS_PATH = REGRESSION_ROOT / "settings.mk"
@@ -35,6 +37,13 @@ except ModuleNotFoundError as exc:  # pragma: no cover - environment-dependent
 
 
 _LOGGER = regression_logging.get_logger("streamline")
+PRESERVED_SETTINGS_KEYS = (
+    "COMPILER_CHOICE",
+    "EXTRA_CPPFLAGS",
+    "EXTRA_CXXFLAGS",
+    "EXTRA_LDFLAGS",
+    "EXTRA_LDLIBS",
+)
 
 
 def set_logger(logger: logging.Logger | None) -> None:
@@ -97,6 +106,13 @@ def vis_artifact_path(name: str) -> Path:
     return vis_artifact_dir() / f"{name}.png"
 
 
+def coverage_artifact_dir() -> Path:
+    if REGRESSION_COVERAGE_DIR.exists():
+        shutil.rmtree(REGRESSION_COVERAGE_DIR)
+    REGRESSION_COVERAGE_DIR.mkdir(parents=True, exist_ok=True)
+    return REGRESSION_COVERAGE_DIR
+
+
 def optional_setting_value(key: str) -> str | None:
     pattern = re.compile(rf"^{re.escape(key)}\s*=\s*(.+)$", re.MULTILINE)
     match = pattern.search(read_settings_text())
@@ -115,6 +131,13 @@ def upsert_setting(contents: str, key: str, value: str) -> str:
     if insertion_index > 0:
         lines.insert(insertion_index + 1, "")
     return "\n".join(lines) + "\n"
+
+
+def overlay_settings(contents: str, updates: dict[str, str]) -> str:
+    updated = contents
+    for key, value in updates.items():
+        updated = upsert_setting(updated, key, value)
+    return updated
 
 
 def infer_default_compiler_choice() -> str:
@@ -143,12 +166,178 @@ def infer_default_compiler_choice() -> str:
 
 def apply_input_preset(name: str) -> None:
     source = INPUTS_DIR / f"{name}.mk"
-    compiler_choice = optional_setting_value("COMPILER_CHOICE") or infer_default_compiler_choice()
+    preserved_values = {
+        key: optional_setting_value(key)
+        for key in PRESERVED_SETTINGS_KEYS
+    }
+    if preserved_values["COMPILER_CHOICE"] is None:
+        preserved_values["COMPILER_CHOICE"] = infer_default_compiler_choice()
     contents = source.read_text(encoding="utf-8")
-    SETTINGS_PATH.write_text(
-        upsert_setting(contents, "COMPILER_CHOICE", compiler_choice),
-        encoding="utf-8",
+    updates = {key: value for key, value in preserved_values.items() if value is not None}
+    SETTINGS_PATH.write_text(overlay_settings(contents, updates), encoding="utf-8")
+
+
+def enable_coverage_settings(contents: str) -> str:
+    return overlay_settings(
+        contents,
+        {
+            "EXTRA_CXXFLAGS": "--coverage",
+            "EXTRA_LDFLAGS": "--coverage",
+        },
     )
+
+
+@dataclass(frozen=True)
+class CoverageEntry:
+    path: str
+    percent: float
+    lines: int
+
+
+@dataclass
+class CoverageAccumulator:
+    executable_lines: dict[str, set[int]]
+    hit_counts: dict[str, dict[int, int]]
+
+
+def _coverage_source_candidates() -> list[Path]:
+    return sorted(path for path in REPO_ROOT.glob("src/**/*.cpp") if path.name != "problem.cpp")
+
+
+def create_coverage_accumulator() -> CoverageAccumulator:
+    return CoverageAccumulator(executable_lines={}, hit_counts={})
+
+
+def _parse_gcov_line(line: str) -> tuple[str, int, str] | None:
+    match = re.match(r"^\s*([^:]+):\s*([0-9]+):(.*)$", line)
+    if match is None:
+        return None
+    return match.group(1).strip(), int(match.group(2)), match.group(3)
+
+
+def _gcov_output_name(source_path: str) -> str:
+    return source_path.replace("/", "#") + ".gcov"
+
+
+def collect_coverage_snapshot(accumulator: CoverageAccumulator) -> None:
+    for source_path in _coverage_source_candidates():
+        existing_reports = {path.name for path in REPO_ROOT.glob("*.gcov")}
+        try:
+            run_command(
+                "gcov",
+                "-p",
+                "-r",
+                "-o",
+                str(OBJ_DIR),
+                str(source_path.relative_to(REPO_ROOT)),
+                logger=get_logger(),
+                output_level=logging.INFO,
+            )
+        except subprocess.CalledProcessError:
+            continue
+
+        snapshot_files: list[Path] = []
+        for gcov_path in REPO_ROOT.glob("*.gcov"):
+            if gcov_path.name in existing_reports:
+                continue
+            snapshot_files.append(gcov_path)
+
+        for gcov_path in snapshot_files:
+            parsed_lines = gcov_path.read_text(encoding="utf-8").splitlines()
+            source_name: str | None = None
+            for raw_line in parsed_lines:
+                parsed = _parse_gcov_line(raw_line)
+                if parsed is None:
+                    continue
+                _, line_number, text = parsed
+                if line_number == 0 and text.startswith("Source:"):
+                    source_name = text.removeprefix("Source:")
+                    break
+
+            if source_name is None or not source_name.startswith("src/"):
+                gcov_path.unlink()
+                continue
+
+            executable = accumulator.executable_lines.setdefault(source_name, set())
+            hits = accumulator.hit_counts.setdefault(source_name, {})
+            for raw_line in parsed_lines:
+                parsed = _parse_gcov_line(raw_line)
+                if parsed is None:
+                    continue
+                prefix, line_number, _ = parsed
+                if line_number <= 0:
+                    continue
+                if prefix == "-":
+                    continue
+                executable.add(line_number)
+                if prefix == "#####":
+                    hits.setdefault(line_number, 0)
+                    continue
+                try:
+                    count = int(prefix)
+                except ValueError:
+                    continue
+                hits[line_number] = hits.get(line_number, 0) + count
+
+            gcov_path.unlink()
+
+
+def generate_coverage_report(accumulator: CoverageAccumulator) -> tuple[Path, list[CoverageEntry]]:
+    report_dir = coverage_artifact_dir()
+    entries: list[CoverageEntry] = []
+
+    for source_name in sorted(accumulator.executable_lines):
+        source_file = REPO_ROOT / source_name
+        if not source_file.exists():
+            continue
+        executable = accumulator.executable_lines[source_name]
+        hits = accumulator.hit_counts.get(source_name, {})
+        covered_lines = sum(1 for line_number in executable if hits.get(line_number, 0) > 0)
+        instrumented_lines = len(executable)
+        percent = (100.0 * covered_lines / instrumented_lines) if instrumented_lines else 0.0
+        entries.append(CoverageEntry(path=source_name, percent=percent, lines=instrumented_lines))
+
+        merged_lines: list[str] = [
+            f"        -:    0:Source:{source_name}",
+            "        -:    0:Runs:merged",
+            "        -:    0:Programs:merged",
+        ]
+        for line_number, source_line in enumerate(source_file.read_text(encoding="utf-8").splitlines(), start=1):
+            if line_number not in executable:
+                prefix = "-"
+            else:
+                count = hits.get(line_number, 0)
+                prefix = str(count) if count > 0 else "#####"
+            merged_lines.append(f"{prefix:>9}: {line_number:>4}:{source_line}")
+        (report_dir / _gcov_output_name(source_name)).write_text(
+            "\n".join(merged_lines) + "\n",
+            encoding="utf-8",
+        )
+
+    entries.sort(key=lambda entry: entry.path)
+    summary_path = report_dir / "summary.md"
+    total_lines = sum(entry.lines for entry in entries)
+    weighted_percent = (
+        sum(entry.percent * entry.lines for entry in entries) / total_lines
+        if total_lines
+        else 0.0
+    )
+    lines = [
+        "# Regression Coverage Report",
+        "",
+        f"- Files: {len(entries)}",
+        f"- Total instrumented lines: {total_lines}",
+        f"- Weighted line coverage: {weighted_percent:.2f}%",
+        "",
+        "| File | Line Coverage | Instrumented Lines |",
+        "| --- | ---: | ---: |",
+    ]
+    lines.extend(
+        f"| `{entry.path}` | {entry.percent:.2f}% | {entry.lines} |"
+        for entry in entries
+    )
+    summary_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return summary_path, entries
 
 
 def setting_value(key: str) -> str:

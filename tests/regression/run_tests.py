@@ -87,6 +87,11 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="Run streamline regression tests.")
     parser.add_argument("tests", nargs="*", help="Optional suite names or suite/test names.")
     parser.add_argument(
+        "--coverage",
+        action="store_true",
+        help="Build regression executables with compiler coverage instrumentation.",
+    )
+    parser.add_argument(
         "--log-level",
         default="make",
         choices=regression_logging.LEVEL_NAMES,
@@ -101,11 +106,20 @@ def main(argv: list[str]) -> int:
     logger.info("discovered %d regression tests", len(available))
     logger.info("selected %d regression tests: %s", len(selected), ", ".join(test_id for test_id, _ in selected))
     original_settings = streamline.read_settings_text()
+    run_settings = (
+        streamline.enable_coverage_settings(original_settings)
+        if args.coverage
+        else original_settings
+    )
+    if args.coverage:
+        logger.info("enabled coverage instrumentation for regression builds")
+        streamline.restore_settings_text(run_settings)
+    coverage_accumulator = streamline.create_coverage_accumulator() if args.coverage else None
 
     failures: list[str] = []
     try:
         for test_id, module_name in selected:
-            streamline.restore_settings_text(original_settings)
+            streamline.restore_settings_text(run_settings)
             streamline.reset_runtime_dirs()
             test_logger = regression_logging.get_logger(test_id.replace("/", "."))
             try:
@@ -114,12 +128,17 @@ def main(argv: list[str]) -> int:
             except Exception:
                 failures.append(test_id)
                 test_logger.exception("exception while running %s", test_id)
+            if coverage_accumulator is not None:
+                streamline.collect_coverage_snapshot(coverage_accumulator)
         streamline.restore_settings_text(original_settings)
         if failures:
             logger.error("regression summary: %d failed, %d passed", len(failures), len(selected) - len(failures))
             logger.error("failed tests: %s", ", ".join(failures))
         else:
             logger.info("regression summary: %d passed, 0 failed", len(selected))
+        if coverage_accumulator is not None:
+            summary_path, entries = streamline.generate_coverage_report(coverage_accumulator)
+            logger.info("coverage report: %s (%d files)", summary_path, len(entries))
         return 1 if failures else 0
     finally:
         streamline.set_logger(logger)

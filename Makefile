@@ -41,6 +41,10 @@ include $(SETUP_FILE)
 # Default values
 
 EXTRA_DEFS ?=
+EXTRA_CPPFLAGS ?=
+EXTRA_CXXFLAGS ?=
+EXTRA_LDFLAGS ?=
+EXTRA_LDLIBS ?=
 X1MIN ?= 0.0
 X1MAX ?= 1.0
 X2MIN ?= 0.0
@@ -110,7 +114,7 @@ endif
 
 CXX = mpicxx
 CPPFLAGS := -Isrc -DOMPI_SKIP_MPICXX=1 -DMPICH_SKIP_MPICXX=1
-CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror
+CXXFLAGS := $(COMPILER_BASE_FLAGS) -Wconversion -Werror $(EXTRA_CXXFLAGS)
 MPI_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 	if command -v mpicxx >/dev/null 2>&1; then \
 		mpicxx --showme:compile; \
@@ -131,9 +135,9 @@ HDF5_SHOW := $(strip $(shell PATH="$(PATH)" sh -c '\
 HDF5_CPPFLAGS := $(filter -I%,$(HDF5_SHOW))
 HDF5_LDFLAGS := $(filter -L% -Wl%,$(HDF5_SHOW))
 HDF5_LDLIBS := $(filter-out %/mpicc %/mpicxx %/mpic++,$(filter -l% /%,$(HDF5_SHOW)))
-CPPFLAGS += $(MPI_CPPFLAGS) $(HDF5_CPPFLAGS)
-LDFLAGS := $(HDF5_LDFLAGS)
-LDLIBS := $(HDF5_LDLIBS)
+CPPFLAGS += $(MPI_CPPFLAGS) $(HDF5_CPPFLAGS) $(EXTRA_CPPFLAGS)
+LDFLAGS := $(HDF5_LDFLAGS) $(EXTRA_LDFLAGS)
+LDLIBS := $(HDF5_LDLIBS) $(EXTRA_LDLIBS)
 
 # Flux solver
 
@@ -193,6 +197,7 @@ TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
 endif
 
 PYBIND_PYTHON := $(PROJECT_PYTHON)
+REGRESSION_ARGS ?=
 
 # Generally useful targets
 
@@ -244,10 +249,10 @@ test : all
 	OMPI_MCA_btl=self $(EXECUTABLE) --self-test
 
 regression :
-	$(PROJECT_PYTHON) tests/regression/run_tests.py
+	$(PROJECT_PYTHON) tests/regression/run_tests.py $(REGRESSION_ARGS)
 
 vis-test :
-	$(PROJECT_PYTHON) tests/regression/run_tests.py vis
+	$(PROJECT_PYTHON) tests/regression/run_tests.py $(REGRESSION_ARGS) vis
 
 pybind :
 	$(PYBIND_PYTHON) tools/build_pybind_module.py

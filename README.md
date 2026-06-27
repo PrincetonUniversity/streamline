@@ -127,14 +127,16 @@ Run regression tests:
 make regression
 python tests/regression/run_tests.py
 python tests/regression/run_tests.py hydro
+python tests/regression/run_tests.py --coverage hydro/sod
 python tests/regression/run_tests.py --log-level stream hydro/linear_wave
+make regression REGRESSION_ARGS=--coverage
 ```
 
 The regression runner accepts optional suite names or `suite/test` selectors plus
-`--log-level`:
+`--coverage` and `--log-level`:
 
 ```bash
-python tests/regression/run_tests.py [--log-level LEVEL] [suite ...] [suite/test ...]
+python tests/regression/run_tests.py [--coverage] [--log-level LEVEL] [suite ...] [suite/test ...]
 ```
 
 Supported log levels are:
@@ -144,6 +146,12 @@ Supported log levels are:
 - `info`: include runner progress messages plus `stream` and `make` output
 - `make`: include `make` output and warnings/errors; this is the default
 - `warning`, `error`, `critical`: only show messages at that threshold or higher
+
+Passing `--coverage` instruments only the regression-specific build under
+`tests/regression/bin/` and `tests/regression/obj/`, writes a summary report to
+`artifacts/coverage/regression/summary.md`, accumulates coverage across the
+selected regression tests for that run, and leaves the main workspace build
+untouched.
 
 HDF5 block metadata stores both each block's logical coordinates and the configured
 `block_index_scheme`, so `gid` ordering may vary across builds even though stitched
