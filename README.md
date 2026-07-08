@@ -213,6 +213,10 @@ The generated output goes under `artifacts/docs/`. Warnings are written to:
 
 - [artifacts/docs/doxygen-warnings.log](artifacts/docs/doxygen-warnings.log)
 
+Rendered HTML is published from GitHub Actions via GitHub Pages on pushes to
+`main`; the publish workflow uploads `artifacts/docs/html` without committing
+generated files back into the repository.
+
 Enforce documentation coverage in CI or local checks with:
 
 ```bash
