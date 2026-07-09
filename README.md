@@ -213,9 +213,11 @@ The generated output goes under `artifacts/docs/`. Warnings are written to:
 
 - [artifacts/docs/doxygen-warnings.log](artifacts/docs/doxygen-warnings.log)
 
-Rendered HTML is published from GitHub Actions via GitHub Pages on pushes to
-`main`; the publish workflow uploads `artifacts/docs/html` without committing
-generated files back into the repository.
+Rendered HTML is published from GitHub Actions via GitHub Pages for pushes to
+`main` and `dev`, plus each published GitHub release tag. The publish workflow
+stores each snapshot on the `gh-pages` branch under its own directory, so the
+latest branch docs remain available at `main/` and `dev/` while release docs
+stay pinned at their tag names.
 
 Enforce documentation coverage in CI or local checks with:
 
