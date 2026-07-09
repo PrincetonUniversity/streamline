@@ -113,7 +113,7 @@ jobs:
       - name: Run style checks
         run: make style PYTHON="uv run python" RUFF="uv run ruff"
 
-  docs:
+  doc-check:
     runs-on: ubuntu-latest
 
     steps:
