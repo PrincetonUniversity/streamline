@@ -1,0 +1,198 @@
+/* Streamline's small visual layer on top of Doxygen's generated stylesheet.
+ * Keep this file limited to presentation so it remains compatible with newer
+ * Doxygen releases and preserves the generated navigation/search behavior.
+ */
+
+:root {
+  --page-background-color: #f8fafc;
+  --page-foreground-color: #172033;
+  --page-link-color: #2457d6;
+  --page-visited-link-color: #7048b8;
+  --header-background-color: #ffffff;
+  --header-separator-color: #e2e8f0;
+  --title-background-color: #ffffff;
+  --title-separator-color: #e2e8f0;
+  --nav-background-color: #ffffff;
+  --nav-foreground-color: #334155;
+  --nav-border-color: #e2e8f0;
+  --nav-breadcrumb-active-bg: #eef4ff;
+  --nav-breadcrumb-color: #2457d6;
+  --memdecl-background-color: #ffffff;
+  --memdecl-border-color: #dbe4f0;
+  --memdef-title-background-color: #eef4ff;
+  --memdef-proto-background-color: #f8fafc;
+  --table-header-background-color: #2457d6;
+  --label-background-color: #2457d6;
+  --blockquote-background-color: #eef4ff;
+  --blockquote-border-color: #82a7ff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page-background-color: #0f172a;
+    --page-foreground-color: #e2e8f0;
+    --header-background-color: #111c31;
+    --title-background-color: #111c31;
+    --nav-background-color: #111c31;
+    --nav-foreground-color: #cbd5e1;
+    --nav-breadcrumb-active-bg: #1d3158;
+    --memdecl-background-color: #17233a;
+    --memdef-title-background-color: #1d3158;
+    --memdef-proto-background-color: #111c31;
+    --blockquote-background-color: #172b4d;
+  }
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.65;
+  letter-spacing: 0.005em;
+}
+
+#titlearea {
+  border-bottom: 0;
+  box-shadow: 0 1px 0 var(--header-separator-color), 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+#projectname {
+  font-size: 28px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+}
+
+#projectbrief {
+  color: #64748b;
+  font-size: 14px;
+  margin-top: 3px;
+}
+
+html.dark-mode #projectbrief { color: #94a3b8; }
+
+#main-nav {
+  border-bottom: 1px solid var(--nav-border-color);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
+}
+
+#main-menu > li > a {
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+#container {
+  max-width: 1500px;
+  margin: 0 auto;
+}
+
+#doc-content {
+  padding: 36px clamp(24px, 4vw, 72px) 64px;
+}
+
+div.header, div.contents, div.textblock {
+  max-width: 980px;
+}
+
+div.header h1, .contents h1 {
+  font-size: clamp(30px, 4vw, 46px);
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+}
+
+h2 {
+  border-bottom: 0;
+  font-size: 25px;
+  letter-spacing: -0.025em;
+  margin-top: 2.1em;
+}
+
+h3 { font-size: 19px; letter-spacing: -0.015em; }
+
+a { font-weight: 560; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+
+div.fragment, pre.fragment {
+  border: 1px solid #dbe4f0;
+  border-radius: 10px;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
+}
+
+div.memitem {
+  border-radius: 10px;
+  border: 1px solid #dbe4f0;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+  margin-bottom: 18px;
+  overflow: hidden;
+}
+
+table.memberdecls, table.fieldtable, table.directory {
+  border-radius: 10px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+  overflow: hidden;
+}
+
+div.toc, div.summary, div.ingroups, div.levels {
+  border-radius: 9px;
+}
+
+div.toc { border-left: 3px solid #6d8ff2; padding: 10px 16px; }
+
+table.markdownTable {
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(37, 87, 214, 0.08);
+  margin: 28px 0 34px;
+  overflow: hidden;
+}
+
+table.markdownTable th {
+  background: #eef4ff;
+  color: #173b91;
+  font-size: 16px;
+}
+
+table.markdownTable td, table.markdownTable th { padding: 18px 22px; }
+
+.streamline-note {
+  background: linear-gradient(135deg, #ffffff, #f3f7ff);
+  border: 1px solid #dbe4f0;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(37, 87, 214, 0.08);
+  padding: 22px 24px;
+}
+
+.streamline-note {
+  border-left: 4px solid #2457d6;
+  margin-top: 26px;
+  padding: 15px 20px;
+}
+
+@media (prefers-color-scheme: dark) {
+  table.markdownTable th {
+    background: #1d3158;
+    color: #dbe8ff;
+  }
+
+  .streamline-note {
+    background: linear-gradient(135deg, #17233a, #14213a);
+    border-color: #2b4267;
+  }
+}
+
+html.dark-mode table.markdownTable th {
+  background: #1d3158;
+  color: #dbe8ff;
+}
+
+html.dark-mode .streamline-note {
+  background: linear-gradient(135deg, #17233a, #14213a);
+  border-color: #2b4267;
+}
+
+@media (max-width: 767px) {
+  #doc-content { padding: 24px 18px 48px; }
+  #projectname { font-size: 24px; }
+  #projectbrief { max-width: 42ch; }
+  div.memproto, div.memdoc { padding-left: 14px; padding-right: 14px; }
+  table.markdownTable td, table.markdownTable th { padding: 14px; }
+}
