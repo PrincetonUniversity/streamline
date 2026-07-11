@@ -16,6 +16,11 @@ VARIABLE_NAMES = ("density", "mom1", "mom2", "mom3", "energy")
 DEFAULT_SETTINGS = Path(__file__).resolve().parents[1] / "settings.mk"
 
 
+def _problem_title(problem: str) -> str:
+    """Return a readable title for a problem-generator identifier."""
+    return problem.replace("_", " ").title()
+
+
 ## In-memory representation of one stitched streamline output and its metadata.
 @dataclass(frozen=True)
 class StitchedOutput:
@@ -346,7 +351,10 @@ def plot_output(
         ax.set_xlabel("x1")
         variable_names = _active_variable_names(stitched.nvar)
         ax.set_ylabel(variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
-        ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
+        ax.set_title(
+            f"{_problem_title(stitched.problem)} — step={stitched.step} "
+            f"time={stitched.time:.6g}"
+        )
         ax.margins(tight=True)
         return fig, ax
 
@@ -362,7 +370,10 @@ def plot_output(
         variable_names = _active_variable_names(stitched.nvar)
         ax.set_xlabel("x1")
         ax.set_ylabel("x2")
-        ax.set_title(f"step={stitched.step} time={stitched.time:.6g}")
+        ax.set_title(
+            f"{_problem_title(stitched.problem)} — step={stitched.step} "
+            f"time={stitched.time:.6g}"
+        )
         ax.margins(tight=True)
         plt.colorbar(mesh, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
         return fig, ax
@@ -401,7 +412,10 @@ def plot_output(
     variable_names = _active_variable_names(stitched.nvar)
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
-    ax.set_title(f"step={stitched.step} time={stitched.time:.6g} slice axis={axis} index={slice_index}")
+    ax.set_title(
+        f"{_problem_title(stitched.problem)} — step={stitched.step} "
+        f"time={stitched.time:.6g} slice axis={axis} index={slice_index}"
+    )
     ax.margins(tight=True)
     plt.colorbar(label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
     return fig, ax
