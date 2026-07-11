@@ -147,7 +147,7 @@ namespace {
   }
 
   /**
-   * @brief Execute a small correctness verification suite.
+   * @brief Execute a small correctness test suite.
    * @param parallel MPI context used to coordinate diagnostics and collective operations.
    * @return `true` when all self-tests pass.
    */

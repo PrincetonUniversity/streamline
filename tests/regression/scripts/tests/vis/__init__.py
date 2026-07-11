@@ -1,2 +1,2 @@
 ## @file
-## Package marker for visualization verification cases.
+## Package marker for visualization regression cases.
