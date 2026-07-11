@@ -1,5 +1,5 @@
 ## @file
-## Visualization smoke-test definition for problem-generator plotting outputs.
+## Visualization regression definition for problem-generator plotting outputs.
 ## @cond DOXYGEN_SKIP_INTERNAL
 
 from __future__ import annotations

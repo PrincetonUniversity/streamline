@@ -19,6 +19,8 @@ PROJECT_PYTHON_ENV := env XDG_CACHE_HOME=$(XDG_CACHE_HOME) MPLCONFIGDIR=$(MPLCON
 
 DOXYFILE ?= gen_docs/Doxyfile
 DOXY_WARN_LOG ?= artifacts/docs/doxygen-warnings.log
+VIS_ARTIFACT_DIR ?= artifacts/vis
+DOC_HTML_DIR ?= artifacts/docs/html
 XHOST ?= xhost
 
 # Setup file
@@ -231,12 +233,16 @@ $(EXECUTABLE) : $(OBJ_FILES)
 $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
 
-docs : $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
+docs : vis-test $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
 	@mkdir -p $(dir $(DOXY_WARN_LOG))
 	@$(DOXYGEN) $(DOXYFILE); status=$$?; \
 	if [ -s "$(DOXY_WARN_LOG)" ]; then \
 		printf '\nDoxygen warnings/errors from %s:\n' "$(DOXY_WARN_LOG)"; \
 		cat "$(DOXY_WARN_LOG)"; \
+	fi; \
+	if [ $$status -eq 0 ]; then \
+		mkdir -p "$(DOC_HTML_DIR)/vis"; \
+		cp "$(VIS_ARTIFACT_DIR)"/*.png "$(DOC_HTML_DIR)/vis/"; \
 	fi; \
 	exit $$status
 
