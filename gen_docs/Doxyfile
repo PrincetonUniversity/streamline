@@ -1027,11 +1027,10 @@ WARN_LOGFILE           = artifacts/docs/doxygen-warnings.log
 # spaces. See also FILE_PATTERNS and EXTENSION_MAPPING
 # Note: If this tag is empty the current directory is searched.
 
-INPUT                  = python_bindings src tests tools
-                         gen_docs/index.md \
-                         gen_docs/problem_generators.dox\
+INPUT                  = gen_docs/index.md \
                          gen_docs/python_bindings.md \
-                         python_bindings src tests toolsgen_docs/problem_generators.dox
+                         gen_docs/problem_generators.dox \
+                         python_bindings src tests tools
 
 # This tag can be used to specify the character encoding of the source files
 # that Doxygen parses. Internally Doxygen uses the UTF-8 encoding. Doxygen uses
