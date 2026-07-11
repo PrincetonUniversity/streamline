@@ -120,7 +120,7 @@ mpiexec -n 4 bin/streamline
 
 ## Testing
 
-Run the built-in verification tests:
+Run the built-in correctness tests:
 
 ```bash
 make test
@@ -227,7 +227,7 @@ make docs-check
 
 `docs-check` fails when Doxygen reports undocumented symbols, incomplete parameter or return documentation, undocumented enum values, other documentation errors, or when a style-checked source file is missing from the generated Doxygen file list.
 
-Generate visual verification artifacts for the core problem generators with:
+Generate visual regression artifacts for the core problem generators with:
 
 ```bash
 make vis-test
