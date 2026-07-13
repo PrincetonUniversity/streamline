@@ -19,6 +19,22 @@ Please see the [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) file for details on how 
 
 We welcome contributions to the streamline repository! Please see the [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines on how to contribute in a way that is respectful and beneficial to the community.
 
+## Documentation
+
+Documentation for the `streamline` project can be found at [https://princetonuniversity.github.io/streamline/main/](https://princetonuniversity.github.io/streamline/main/).
+
+## Repository Layout
+
+- `src/`: solver source
+- `src/flux/`: flux solver implementations
+- `src/pgen/`: problem generators
+- `inputs/`: build-time preset configurations
+- `tests/regression/`: regression harness
+- `tests/python/`: Python binding tests
+- `tools/`: build and visualization utilities
+- `gen_docs/`: project documentation sources
+- `artifacts/`: generated documentation and visualization outputs
+
 ## Features
 
 - MPI-parallel structured-mesh hydro solver
@@ -200,7 +216,7 @@ python tools/build_pybind_module.py
 
 The built extension is written under `build/pybind11/`. More detail is in [gen_docs/python_bindings.md](gen_docs/python_bindings.md).
 
-## Documentation
+## Build Documentation
 
 Generate API docs with Doxygen, including the Python sources under `tools/`,
 `tests/`, and `python_bindings`:
@@ -263,15 +279,3 @@ To keep Doxygen coverage healthy in this repo:
 - Add `@param` and `@return` tags whenever they apply.
 - Keep file-level `@brief` comments on source and header files.
 - Document nontrivial internal helpers in `.cpp` files when they encode algorithmic behavior or invariants.
-
-## Repository Layout
-
-- `src/`: solver source
-- `src/flux/`: flux solver implementations
-- `src/pgen/`: problem generators
-- `inputs/`: build-time preset configurations
-- `tests/regression/`: regression harness
-- `tests/python/`: Python binding tests
-- `tools/`: build and visualization utilities
-- `gen_docs/`: project documentation sources
-- `artifacts/`: generated documentation and visualization outputs
