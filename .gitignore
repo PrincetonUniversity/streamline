@@ -1,6 +1,7 @@
 # Configured outputs
 src/defs.hpp
 configure.log
+uv.lock
 
 # User-specific configuration files
 settings.mk
