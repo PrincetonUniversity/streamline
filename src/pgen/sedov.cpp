@@ -24,6 +24,7 @@ namespace problem {
    * with unit ambient density and a small ambient pressure.
    */
   void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
+    (void)config;
     constexpr Real injection_radius = static_cast<Real>(0.08);
     constexpr Real ambient_density = static_cast<Real>(1.0);
     constexpr Real ambient_pressure = static_cast<Real>(1.0e-6);
@@ -31,14 +32,6 @@ namespace problem {
     constexpr Real sphere_volume = static_cast<Real>(4.0 / 3.0) *
                                    static_cast<Real>(std::numbers::pi) *
                                    injection_radius * injection_radius * injection_radius;
-    // The finite injection region is sampled differently at the coordinate
-    // origin in the octant and full-domain meshes.  Compensate the octant
-    // initialization for that discrete over-driving.
-    const Real represented_fraction = ((config.x1min == static_cast<Real>(0.0)) &&
-                                       (config.x2min == static_cast<Real>(0.0)) &&
-                                       (config.x3min == static_cast<Real>(0.0)))
-                                          ? static_cast<Real>(2.0)
-                                          : static_cast<Real>(1.0);
     const Real explosion_pressure =
         (eos::gm1 * explosion_energy / (sphere_volume * 1.0)) + ambient_pressure;
     detail::InitializeCells(block, [&](const int, const int, const int, const Real x,
