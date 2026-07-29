@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 ## @file
-## Run the main local verification stages and summarize failures compactly.
+## Run all executable test stages and summarize failures compactly.
 
 from __future__ import annotations
 
@@ -119,7 +119,8 @@ def summarize(results: list[StepResult]) -> int:
     return 1
 
 
-## Execute the standard local verification sequence used by developers.
+## Execute every executable test stage, continuing after failures so the
+## summary can report all problems in one run.
 #  @return Process exit code for the aggregated run.
 def main() -> int:
     make = os.environ.get("MAKE", "make")
@@ -133,8 +134,6 @@ def main() -> int:
         ),
         Step(name="self-test", command=[make, "test"]),
         Step(name="pybind-test", command=[make, "pybind-test"]),
-        Step(name="style", command=[make, "style"]),
-        Step(name="docs-check", command=[make, "docs-check"]),
     ]
 
     results = [run_step(step) for step in steps]

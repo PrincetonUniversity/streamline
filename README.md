@@ -192,11 +192,21 @@ Run Python binding tests:
 make pybind-test
 ```
 
-Run everything the repo currently wires together:
+Run all executable test stages with a failure summary. This continues through
+later stages after an earlier failure:
 
 ```bash
-make full-test
+make test-all
 ```
+
+Run the complete quality gate with an explicit name, including full-tree C++
+style checks and documentation checks. This stops at the first failing stage:
+
+```bash
+make check-all
+```
+
+`make full-test` remains as a compatibility alias for `make check-all`.
 
 ## Python Bindings
 

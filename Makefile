@@ -180,6 +180,15 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBLOCK_INDEX_SCHEME=$(call block_index_scheme_code,$(BLOCK_INDEX_SCHEME))
 CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
 PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
+# By default, C++ style checks are incremental. Use STYLE_ALL=1 to check the
+# entire C++ tree, e.g. `make style STYLE_ALL=1`.
+STYLE_ALL ?= 0
+ifeq ($(STYLE_ALL),1)
+CPP_STYLE_CHECK_FILES := $(CPP_STYLE_FILES)
+else
+CPP_CHANGED_FILES := $(shell $(GIT) diff --name-only --diff-filter=ACMR HEAD -- src python_bindings) $(shell $(GIT) ls-files --others --exclude-standard -- src python_bindings)
+CPP_STYLE_CHECK_FILES := $(filter %.cpp %.hpp,$(sort $(CPP_CHANGED_FILES)))
+endif
 
 ifeq ($(wildcard pyproject.toml),pyproject.toml)
 ifneq ($(shell command -v $(UV) 2>/dev/null),)
@@ -197,6 +206,7 @@ TIDY_CPP_STYLE_FILES := $(filter-out python_bindings/streamline_hydro_pybind.cpp
 else
 TIDY_CPP_STYLE_FILES := $(CPP_STYLE_FILES)
 endif
+TIDY_CPP_CHECK_FILES := $(filter-out python_bindings/streamline_hydro_pybind.cpp,$(CPP_STYLE_CHECK_FILES))
 
 PYBIND_PYTHON := $(PROJECT_PYTHON)
 REGRESSION_ARGS ?=
@@ -204,8 +214,8 @@ REGRESSION_ARGS ?=
 # Generally useful targets
 
 .PHONY : all dirs clean test regression vis-test pybind pybind-test format-check format-fix \
-         tidy clang-tidy ruff style full-test test-all docs docs-check docs-file-list-check
-.NOTPARALLEL: full-test
+         tidy clang-tidy ruff style check-all full-test test-all docs docs-check docs-file-list-check
+.NOTPARALLEL: check-all full-test
 
 all : dirs $(EXECUTABLE)
 
@@ -267,8 +277,12 @@ pybind-test : pybind
 	$(PYBIND_PYTHON) -m unittest discover -s tests/python -p 'test_*.py' -q
 
 format-check :
-	@status=0; \
-	for file in $(CPP_STYLE_FILES); do \
+	@if [ -z "$(strip $(CPP_STYLE_CHECK_FILES))" ]; then \
+		echo "No modified or untracked C++ files to format-check (use STYLE_ALL=1 for all files)."; \
+		exit 0; \
+	fi; \
+	status=0; \
+	for file in $(CPP_STYLE_CHECK_FILES); do \
 		tmp=$$(mktemp); \
 		$(CLANG_FORMAT) "$$file" > "$$tmp"; \
 		if ! diff -u "$$file" "$$tmp"; then \
@@ -282,7 +296,11 @@ format-fix :
 	$(GIT) ls-files '*.c' '*.cpp' '*.h' '*.hpp' | xargs $(CLANG_FORMAT) -i
 
 tidy :
-	$(CLANG_TIDY) $(TIDY_CPP_STYLE_FILES) -- $(CPPFLAGS) $(PYBIND11_TIDY_INCLUDES) $(CXXFLAGS) $(DEFS)
+	@if [ -z "$(strip $(TIDY_CPP_CHECK_FILES))" ]; then \
+		echo "No modified or untracked C++ files to tidy (use STYLE_ALL=1 for all files)."; \
+	else \
+		$(CLANG_TIDY) --quiet $(TIDY_CPP_CHECK_FILES) -- $(CPPFLAGS) $(PYBIND11_TIDY_INCLUDES) $(CXXFLAGS) $(DEFS); \
+	fi
 
 clang-tidy : tidy
 
@@ -290,17 +308,22 @@ ruff :
 	$(RUFF) check $(PY_STYLE_FILES)
 
 style :
-	$(MAKE) ruff
 	$(MAKE) tidy
 	$(MAKE) format-check
+	$(MAKE) ruff
 
-full-test :
+# Complete quality gate: executable tests, full-tree style, and documentation.
+check-all :
 	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL $(PROJECT_PYTHON) tests/regression/run_tests.py
 	$(MAKE) test
 	$(MAKE) pybind-test
-	$(MAKE) style
+	$(MAKE) style STYLE_ALL=1
 	$(MAKE) docs-check
 
+# Compatibility alias for the former complete quality-gate target name.
+full-test : check-all
+
+# Diagnostic test runner: execute all executable test stages and summarize all failures.
 test-all :
 	$(PROJECT_PYTHON) tools/run_test_all.py
 
