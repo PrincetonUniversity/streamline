@@ -103,6 +103,60 @@ namespace {
     return {};
   }
 
+  bool CheckLowerX1Boundary(const ParallelContext& parallel) {
+    SimulationConfig config;
+    config.nx1 = block::nx1;
+    config.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
+    config.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+    config.max_steps = 0;
+    config.output_interval = 0;
+    Mesh mesh(config, &parallel);
+    if (mesh.local_blocks().empty()) {
+      return true;
+    }
+
+    MeshBlock& block = mesh.local_blocks().front();
+    const auto cell_value = [](const int n, const int k, const int j, const int i) {
+      return static_cast<Real>(((n + 1) * 100000) + (k * 1000) + (j * 100) + i);
+    };
+    const auto seed = [&]() {
+      for (int n = 0; n < sim::nvar; ++n) {
+        for (int k = 0; k < block::total_nx3; ++k) {
+          for (int j = 0; j < block::total_nx2; ++j) {
+            for (int i = 0; i < block::total_nx1; ++i) {
+              block.conserved(n, k, j, i) = cell_value(n, k, j, i);
+            }
+          }
+        }
+      }
+    };
+    const auto check = [&](const BoundaryType type) {
+      seed();
+      boundary::FillPhysicalBoundary(&block, Face::x1_lower, type);
+      for (int n = 0; n < sim::nvar; ++n) {
+        for (int k = 0; k < block::total_nx3; ++k) {
+          for (int j = 0; j < block::total_nx2; ++j) {
+            for (int offset = 0; offset < sim::nghost; ++offset) {
+              const int source = (type == BoundaryType::outflow)
+                                     ? sim::nghost
+                                     : (sim::nghost + sim::nghost - 1 - offset);
+              Real expected = cell_value(n, k, j, source);
+              if (type == BoundaryType::reflecting &&
+                  n == hydro_index::MomentumIndex(0)) {
+                expected = -expected;
+              }
+              if (!NearlyEqual(block.conserved(n, k, j, offset), expected)) {
+                return false;
+              }
+            }
+          }
+        }
+      }
+      return true;
+    };
+    return check(BoundaryType::outflow) && check(BoundaryType::reflecting);
+  }
+
   bool CheckBlockIndexing(const ParallelContext& parallel) {
     SimulationConfig config = BlockIndexTestConfig();
     Mesh mesh(config, &parallel);
@@ -187,6 +241,7 @@ namespace {
           passed && (view(hydro_index::idn, 0, sim::nghost, 0) > static_cast<Real>(0.0));
     }
 
+    passed = passed && CheckLowerX1Boundary(parallel);
     passed = passed && CheckBlockIndexing(parallel);
 
     if (parallel.is_root()) {

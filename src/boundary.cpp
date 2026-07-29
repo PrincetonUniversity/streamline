@@ -258,6 +258,13 @@ namespace boundary {
     const int j_inner_end = (sim::ndim >= 2) ? sim::nghost + ::block::nx2 : 1;
     const int k_inner_begin = (sim::ndim >= 3) ? sim::nghost : 0;
     const int k_inner_end = (sim::ndim >= 3) ? sim::nghost + ::block::nx3 : 1;
+    const auto boundary_source = [upper, type](const int inner_begin, const int inner_end,
+                                               const int offset) {
+      if (type == BoundaryType::outflow) {
+        return upper ? inner_end - 1 : inner_begin;
+      }
+      return upper ? inner_end - 1 - offset : inner_begin + sim::nghost - 1 - offset;
+    };
 
     for (int n = 0; n < sim::nvar; ++n) {
       if (dim == 0) {
@@ -268,8 +275,7 @@ namespace boundary {
               if (upper && (i_inner_end - 1 - offset) < i_inner_begin) {
                 throw std::runtime_error("reflecting x1 boundary source index underflow");
               }
-              const int src = upper ? (i_inner_end - 1 - offset)
-                                    : (i_inner_begin + sim::nghost - 1 - offset);
+              const int src = boundary_source(i_inner_begin, i_inner_end, offset);
               block->conserved(n, k, j, dest) = block->conserved(n, k, j, src);
               if (type == BoundaryType::reflecting &&
                   n == hydro_index::MomentumIndex(dim)) {
@@ -285,8 +291,7 @@ namespace boundary {
             if (upper && (j_inner_end - 1 - offset) < j_inner_begin) {
               throw std::runtime_error("reflecting x2 boundary source index underflow");
             }
-            const int src = upper ? (j_inner_end - 1 - offset)
-                                  : (j_inner_begin + sim::nghost - 1 - offset);
+            const int src = boundary_source(j_inner_begin, j_inner_end, offset);
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
               block->conserved(n, k, dest, i) = block->conserved(n, k, src, i);
               if (type == BoundaryType::reflecting &&
@@ -302,8 +307,7 @@ namespace boundary {
           if (upper && (k_inner_end - 1 - offset) < k_inner_begin) {
             throw std::runtime_error("reflecting x3 boundary source index underflow");
           }
-          const int src = upper ? (k_inner_end - 1 - offset)
-                                : (k_inner_begin + sim::nghost - 1 - offset);
+          const int src = boundary_source(k_inner_begin, k_inner_end, offset);
           for (int j = j_inner_begin; j < j_inner_end; ++j) {
             for (int i = i_inner_begin; i < i_inner_end; ++i) {
               block->conserved(n, dest, j, i) = block->conserved(n, src, j, i);
