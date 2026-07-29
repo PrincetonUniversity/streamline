@@ -33,7 +33,6 @@ CASES = (
     PlotCase("blast", "density"),
     PlotCase("carbuncle", "density"),
 )
-CASES = ()
 SEDOV_PLOT_NAME = "sedov_density_radius"
 SEDOV_SHOW_RAW_SCATTER = False
 
