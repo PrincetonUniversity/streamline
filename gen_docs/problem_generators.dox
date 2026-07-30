@@ -2,19 +2,18 @@
  * @page problem_generators Problem generators
  *
  * The visual regression suite renders the final density field for each core problem
- * generator. These images are generated as part of `make docs`, so they show
- * the output produced by the same build and regression workflow used by CI.
+ * generator. These images are generated as part of `make docs`, so they show the
+ * output produced by the same build and regression workflow used by CI.
  *
  * @section problem_generator_gallery Visual gallery
  *
- * <table>
- * <tr><td><img src="vis/sod.png" alt="Sod shock tube" width="420"></td>
- * <td><img src="vis/blast_wave.png" alt="One-dimensional blast wave" width="420"></td></tr>
- * <tr><td><img src="vis/linear_wave.png" alt="Linear wave" width="420"></td>
- * <td><img src="vis/double_mach.png" alt="Double Mach reflection" width="420"></td></tr>
- * <tr><td><img src="vis/kelvin_helmholtz.png" alt="Kelvin-Helmholtz shear layer" width="420"></td>
- * <td><img src="vis/blast.png" alt="Spherical blast" width="420"></td></tr>
- * <tr><td><img src="vis/carbuncle.png" alt="Carbuncle instability test" width="420"></td>
- * <td></td></tr>
+ * <table class="streamline-gallery">
+ * <tr><td class="streamline-card"><img src="vis/sod.png" alt="Sod shock tube"><p><strong>Sod</strong><br>Riemann shock tube</p></td>
+ * <td class="streamline-card"><img src="vis/blast_wave.png" alt="One-dimensional blast wave"><p><strong>Blast wave</strong><br>One-dimensional expansion</p></td></tr>
+ * <tr><td class="streamline-card"><img src="vis/linear_wave.png" alt="Linear wave"><p><strong>Linear wave</strong><br>Small-amplitude propagation</p></td>
+ * <td class="streamline-card"><img src="vis/double_mach.png" alt="Double Mach reflection"><p><strong>Double Mach</strong><br>Shock reflection</p></td></tr>
+ * <tr><td class="streamline-card"><img src="vis/kelvin_helmholtz.png" alt="Kelvin-Helmholtz shear layer"><p><strong>Kelvin–Helmholtz</strong><br>Shear-layer instability</p></td>
+ * <td class="streamline-card"><img src="vis/blast.png" alt="Spherical blast"><p><strong>Blast</strong><br>Spherical expansion</p></td></tr>
+ * <tr><td class="streamline-card"><img src="vis/carbuncle.png" alt="Carbuncle instability test"><p><strong>Carbuncle</strong><br>Planar shock stability</p></td><td></td></tr>
  * </table>
  */

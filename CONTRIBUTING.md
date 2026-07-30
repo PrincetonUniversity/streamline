@@ -5,6 +5,14 @@ Thank you for contributing to Streamline. This repository is licensed under the
 Please also follow the [Code of Conduct](CODE_OF_CONDUCT.md) in all project
 interactions.
 
+## Project development note
+
+Streamline has been heavily *vibe-coded*: AI-assisted development has played a
+substantial role in producing and refining the project. AI assistance is welcome,
+but it does not replace contributor responsibility. Every pull request must be
+meaningfully reviewed by a human before it is submitted for merge. This is a
+review requirement, not an AI-use disclosure requirement.
+
 ## Where to Start
 
 - Use the [GitHub issue tracker](https://github.com/PrincetonUniversity/streamline/issues)
@@ -25,6 +33,9 @@ completely as possible.
 3. Make the smallest coherent change that solves the problem.
 4. Run the relevant tests locally.
 5. Open a pull request against `main`.
+
+All pull requests require meaningful human review before they are submitted for
+merge, including pull requests containing AI-assisted changes.
 
 Example:
 
@@ -106,7 +117,8 @@ commands that were run and any intentionally skipped checks.
 Repository documentation currently lives in a few places:
 
 - `README.md` for setup and high-level usage
-- `gen_docs/` for repo-local notes such as Python bindings
+- `gen_docs/` for the generated documentation landing page, getting-started guide,
+  visual gallery, and Python bindings guide
 - the GitHub Wiki for broader project documentation
 - Doxygen output generated from source comments via `make docs`
 

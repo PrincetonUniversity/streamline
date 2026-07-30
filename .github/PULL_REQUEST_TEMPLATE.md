@@ -8,6 +8,7 @@
 - [ ] I updated the relevant documentation in the repository and/or the [Wiki](https://github.com/PrincetonUniversity/streamline/wiki).
 - [ ] I have added tests to cover my changes.
 - [ ] I ran the relevant local checks for this change.
+- [ ] This pull request has received meaningful human review.
 
 Please review [CONTRIBUTING.md](https://github.com/PrincetonUniversity/streamline/blob/main/CONTRIBUTING.md) for current contribution guidelines and test commands.
 

@@ -1,0 +1,59 @@
+/**
+ * @page getting_started Getting started
+ *
+ * This page is the shortest path from a fresh checkout to a documented, MPI-parallel
+ * run. For the complete list of compile-time options and project policies, see the
+ * repository [README](https://github.com/PrincetonUniversity/streamline/blob/main/README.md)
+ * and [contributing guide](https://github.com/PrincetonUniversity/streamline/blob/main/CONTRIBUTING.md).
+ *
+ * @section getting_started_requirements Requirements
+ *
+ * You need a C++20-capable MPI compiler exposed as `mpicxx`, an MPI-enabled HDF5
+ * installation with `h5c++`, GNU Make, and Python 3.11 or newer. Doxygen, `ruff`, and
+ * the visualization dependencies are needed for the full documentation workflow.
+ *
+ * @section getting_started_build Build a preset
+ *
+ * The build uses a settings file to select the dimension, mesh shape, problem generator,
+ * and flux solver. Start with the repository default or select a checked-in preset:
+ *
+ * @code{.sh}
+ * make
+ * make SETUP=inputs/sod.mk
+ * @endcode
+ *
+ * The executable is written to `bin/streamline`.
+ *
+ * @section getting_started_run Run under MPI
+ *
+ * @code{.sh}
+ * mpiexec -n 2 bin/streamline \
+ *   --final-time 0.01 \
+ *   --x1-boundary periodic \
+ *   --output-prefix outputs/sod
+ * @endcode
+ *
+ * Useful runtime controls include `--max-steps`, `--output-interval`, the three boundary
+ * flags, and `--self-test`. Output prefixes may include a directory; create it first when
+ * your MPI environment does not do so automatically.
+ *
+ * @section getting_started_docs Build the documentation
+ *
+ * @code{.sh}
+ * make docs
+ * @endcode
+ *
+ * This runs the visual regression suite, generates the Doxygen HTML reference, and copies
+ * the resulting PNGs into the generated `vis/` directory. Use `make docs-check` when you
+ * also want documentation coverage and generated-file checks. Warnings are recorded in
+ * `artifacts/docs/doxygen-warnings.log`.
+ *
+ * For a faster API-only rebuild that skips visual regression and figure generation, use
+ * `make docs-no-vis`. Run `make docs` when the visual gallery needs to be refreshed.
+ *
+ * @section getting_started_review Keep changes reviewable
+ *
+ * When changing a public interface, update its Doxygen comment with the implementation.
+ * When changing a problem generator or visualization, run `make vis-test` and inspect the
+ * corresponding image under `artifacts/vis/` before opening a pull request.
+ */

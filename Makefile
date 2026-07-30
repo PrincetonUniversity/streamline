@@ -214,7 +214,7 @@ REGRESSION_ARGS ?=
 # Generally useful targets
 
 .PHONY : all dirs clean test regression vis-test pybind pybind-test format-check format-fix \
-         tidy clang-tidy ruff style check-all full-test test-all docs docs-check docs-file-list-check
+         tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check
 .NOTPARALLEL: check-all full-test
 
 all : dirs $(EXECUTABLE)
@@ -243,14 +243,20 @@ $(EXECUTABLE) : $(OBJ_FILES)
 $(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
 
-docs : vis-test $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
+DOCS_STYLE_PREREQS := $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
+
+docs: DOCS_COPY_VIS=1
+docs-no-vis: DOCS_COPY_VIS=0
+
+docs: vis-test
+docs docs-no-vis: $(DOCS_STYLE_PREREQS)
 	@mkdir -p $(dir $(DOXY_WARN_LOG))
 	@$(DOXYGEN) $(DOXYFILE); status=$$?; \
 	if [ -s "$(DOXY_WARN_LOG)" ]; then \
 		printf '\nDoxygen warnings/errors from %s:\n' "$(DOXY_WARN_LOG)"; \
 		cat "$(DOXY_WARN_LOG)"; \
 	fi; \
-	if [ $$status -eq 0 ]; then \
+	if [ $$status -eq 0 ] && [ "$(DOCS_COPY_VIS)" = "1" ]; then \
 		mkdir -p "$(DOC_HTML_DIR)/vis"; \
 		cp "$(VIS_ARTIFACT_DIR)"/*.png "$(DOC_HTML_DIR)/vis/"; \
 	fi; \

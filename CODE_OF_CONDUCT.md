@@ -14,19 +14,20 @@ diverse, inclusive, and healthy community.
 
 ## AI Usage
 
-The use of AI in this community is intended to assist with development, documentation, and other tasks in a way that is respectful and beneficial to all members. AI should be used to enhance productivity and collaboration, not to replace human interaction or make decisions that could be considered inappropriate or harmful.
+The use of AI in this community is intended to assist with development, documentation, and other tasks in a way that is respectful and beneficial to all members. AI should be used to enhance productivity and collaboration, not to replace human interaction, human review, or decisions that could be considered inappropriate or harmful.
 
 As such, we explicitly exclude the use of AI to:
 * Solve a `good first issue`
-* Open or author pull requests (PRs) on behalf of a contributor
+* Open or author pull requests (PRs) without meaningful human review
 * Push code directly to this repository
 * Generate content that could be considered inappropriate or harmful
 * Make decisions that could be considered inappropriate or harmful
 * Replace human interaction with AI-generated content in a way that is disrespectful or detrimental to the community
 
-Pushing to your own fork of the repository is allowed as long as it does not
-replace human interaction or make decisions that could be considered
-inappropriate or harmful.
+Pushing AI-assisted work to your own fork of the repository is allowed as long
+as it does not replace human interaction or make decisions that could be
+considered inappropriate or harmful. Every pull request must receive meaningful
+human review before it is submitted for merge.
 
 These guidelines are intended to ensure that the community remains a safe and
 respectful place for all members, and that AI is used in a way that enhances
