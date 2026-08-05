@@ -334,16 +334,34 @@ def plot_output(
     cmap: str = "viridis",
     plot_kwargs: dict[str, Any] | None = None,
     subplot_kwargs: dict[str, Any] | None = None,
-    aspect: str | float | None = "equal",
+    aspect: str | float | None = None,
+    mean_over_axes: int | None = None,
 ) -> tuple[Any, Any]:
     plt = _require_matplotlib()
     var_index = _variable_index(var, stitched.nvar)
     field = stitched.data[var_index]
     subplot_kwargs = subplot_kwargs or {}
     plot_kwargs = plot_kwargs or {}
+    opt = {"shading": "nearest", "cmap": cmap}
+    opt.update(plot_kwargs)
+    if "aspect" in subplot_kwargs and aspect is None:
+        aspect = subplot_kwargs.pop("aspect")
+    if "mean_over_axes" in plot_kwargs and mean_over_axes is None:
+        mean_over_axes = plot_kwargs.pop("mean_over_axes")
+    ndim = stitched.ndim
+    if mean_over_axes is not None:
+        if mean_over_axes < 0 or mean_over_axes >= stitched.ndim:
+            raise ValueError(f"mean_over_axes {mean_over_axes} out of range for ndim={stitched.ndim}")
+        field = np.mean(field, axis=mean_over_axes + 1, keepdims=True)
+        ndim -= 1
+    coordinates = stitched.coordinates
+    while len(coordinates) > ndim:
+        coordinates = coordinates[:-1]
 
-    if stitched.ndim == 1:
-        x, = stitched.coordinates
+    if ndim == 1:
+        opt.pop("shading", None)
+        opt.pop("cmap", None)
+        x, = coordinates
         fig, ax = plt.subplots(**subplot_kwargs)
         if aspect is not None:
             ax.set_aspect(aspect)
@@ -355,13 +373,9 @@ def plot_output(
             f"{_problem_title(stitched.problem)} — step={stitched.step} "
             f"time={stitched.time:.6g}"
         )
-        ax.margins(tight=True)
-        return fig, ax
 
-    opt = {"shading": "nearest", "cmap": cmap}
-    opt.update(plot_kwargs)
-    if stitched.ndim == 2:
-        x1, x2 = stitched.coordinates
+    elif ndim == 2:
+        x1, x2 = coordinates
         image = field[0, :, :]
         fig, ax = plt.subplots(**subplot_kwargs)
         if aspect is not None:
@@ -374,50 +388,55 @@ def plot_output(
             f"{_problem_title(stitched.problem)} — step={stitched.step} "
             f"time={stitched.time:.6g}"
         )
-        ax.margins(tight=True)
         plt.colorbar(mesh, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
-        return fig, ax
 
-    if axis not in (0, 1, 2):
-        raise ValueError("axis must be 0, 1, or 2 for 3D data")
+    elif ndim == 3:
+        if axis not in (0, 1, 2):
+            raise ValueError("axis must be 0, 1, or 2 for 3D data")
 
-    axis_sizes = {
-        0: field.shape[2],
-        1: field.shape[1],
-        2: field.shape[0],
-    }
-    if slice_index is None:
-        slice_index = axis_sizes[axis] // 2
-    if slice_index < 0 or slice_index >= axis_sizes[axis]:
-        raise IndexError(f"slice_index {slice_index} out of range for axis {axis}")
+        axis_sizes = {
+            0: field.shape[2],
+            1: field.shape[1],
+            2: field.shape[0],
+        }
+        if slice_index is None:
+            slice_index = axis_sizes[axis] // 2
+        if slice_index is not None and (slice_index < 0 or slice_index >= axis_sizes[axis]):
+            raise IndexError(f"slice_index {slice_index} out of range for axis {axis}")
 
-    x1, x2, x3 = stitched.coordinates
-    if axis == 0:
-        image = field[:, :, slice_index]
-        x_coord, y_coord = x2, x3
-        xlabel, ylabel = "x2", "x3"
-    elif axis == 1:
-        image = field[:, slice_index, :]
-        x_coord, y_coord = x1, x3
-        xlabel, ylabel = "x1", "x3"
+        x1, x2, x3 = coordinates
+        if axis == 0:
+            image = field[:, :, slice_index]
+            x_coord, y_coord = x2, x3
+            xlabel, ylabel = "x2", "x3"
+        elif axis == 1:
+            image = field[:, slice_index, :]
+            x_coord, y_coord = x1, x3
+            xlabel, ylabel = "x1", "x3"
+        else:
+            image = field[slice_index, :, :]
+            x_coord, y_coord = x1, x2
+            xlabel, ylabel = "x1", "x2"
+
+        fig, ax = plt.subplots(**subplot_kwargs)
+        if aspect is not None:
+            ax.set_aspect(aspect)
+        mesh = ax.pcolormesh(x_coord, y_coord, image, **opt)
+        variable_names = _active_variable_names(stitched.nvar)
+        ax.set_xlabel(xlabel)
+        ax.set_ylabel(ylabel)
+        ax.set_title(
+            f"{_problem_title(stitched.problem)} — step={stitched.step} "
+            f"time={stitched.time:.6g} slice axis={axis} index={slice_index}"
+        )
+        plt.colorbar(label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
     else:
-        image = field[slice_index, :, :]
-        x_coord, y_coord = x1, x2
-        xlabel, ylabel = "x1", "x2"
+        raise ValueError(f"unsupported dimensionality: {ndim}")
 
-    fig, ax = plt.subplots(**subplot_kwargs)
-    if aspect is not None:
-        ax.set_aspect(aspect)
-    mesh = ax.pcolormesh(x_coord, y_coord, image, **opt)
-    variable_names = _active_variable_names(stitched.nvar)
-    ax.set_xlabel(xlabel)
-    ax.set_ylabel(ylabel)
-    ax.set_title(
-        f"{_problem_title(stitched.problem)} — step={stitched.step} "
-        f"time={stitched.time:.6g} slice axis={axis} index={slice_index}"
-    )
     ax.margins(tight=True)
-    plt.colorbar(label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
+    ax.minorticks_on()
+    ax.tick_params(which="both", direction="in", top=True, right=True)
+
     return fig, ax
 
 

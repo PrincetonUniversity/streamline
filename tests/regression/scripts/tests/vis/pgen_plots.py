@@ -7,6 +7,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 os.environ.setdefault("MPLBACKEND", "Agg")
 
@@ -23,15 +24,18 @@ from tools.stream_vis import stitch_output
 class PlotCase:
     preset: str
     variable: str
+    plot_kwargs: dict[str, Any] | None
+    subplot_kwargs: dict[str, Any] | None
+
 
 CASES = (
-    PlotCase("sod", "density"),
-    PlotCase("blast_wave", "density"),
-    PlotCase("linear_wave", "density"),
-    PlotCase("double_mach", "density"),
-    PlotCase("kelvin_helmholtz", "density"),
-    PlotCase("blast", "density"),
-    PlotCase("carbuncle", "density"),
+    PlotCase("sod", "density", {"mean_over_axes": 0}, None),
+    PlotCase("blast_wave", "density", None, None),
+    PlotCase("linear_wave", "density", None, None),
+    PlotCase("double_mach", "density", None, {"aspect": "equal"}),
+    PlotCase("kelvin_helmholtz", "density", None, None),
+    PlotCase("blast", "density", None, None),
+    PlotCase("carbuncle", "density", None, None),
 )
 SEDOV_PLOT_NAME = "sedov_density_radius"
 SEDOV_SHOW_RAW_SCATTER = False
@@ -277,7 +281,8 @@ def _render_sedov_density_radius(outputs: dict[str, SedovOutput]) -> tuple[Path,
     axis.set_title("3D Sedov blast: density versus radius")
     axis.set_xlim(left=0.0)
     axis.set_ylim(bottom=0.0)
-    axis.grid(True, alpha=0.25)
+    axis.minorticks_on()
+    axis.tick_params(which="both", direction="in", top=True, right=True)
     axis.legend(legend_handles, legend_labels, frameon=False)
 
     centers = profiles["full domain"][0]
@@ -314,7 +319,6 @@ def _render_sedov_density_radius(outputs: dict[str, SedovOutput]) -> tuple[Path,
         )
     residual_axis.set_xlabel("Radius")
     residual_axis.set_ylabel("Density residual to Sedov-Taylor")
-    residual_axis.grid(True, alpha=0.25)
     residual_axis.set_xlim(left=0.0)
     residual_axis.legend(frameon=False)
     image_path = streamline.vis_artifact_path(SEDOV_PLOT_NAME)
@@ -339,8 +343,9 @@ def _render_case(case: PlotCase) -> tuple[Path, bool]:
         int(streamline.setting_value("BLOCK_NX2")),
         int(streamline.setting_value("BLOCK_NX3")),
     )
+    opt = dict(var=case.variable, plot_kwargs=case.plot_kwargs, subplot_kwargs=case.subplot_kwargs)
     with stitch_output(output_prefix, final_index, block_shape=block_shape) as stitched:
-        fig, _ = plot_output(stitched, var=case.variable)
+        fig, _ = plot_output(stitched, **opt)
         fig.savefig(image_path, bbox_inches="tight", dpi=200)
         plt.close(fig)
 
