@@ -17,6 +17,7 @@ import numpy as np
 from scripts.utils import regression_logging
 from scripts.utils import streamline
 from tools.stream_vis import plot_output
+from tools.stream_vis import style_axis
 from tools.stream_vis import stitch_output
 
 
@@ -281,8 +282,7 @@ def _render_sedov_density_radius(outputs: dict[str, SedovOutput]) -> tuple[Path,
     axis.set_title("3D Sedov blast: density versus radius")
     axis.set_xlim(left=0.0)
     axis.set_ylim(bottom=0.0)
-    axis.minorticks_on()
-    axis.tick_params(which="both", direction="in", top=True, right=True)
+    style_axis(axis)
     axis.legend(legend_handles, legend_labels, frameon=False)
 
     centers = profiles["full domain"][0]
@@ -320,6 +320,7 @@ def _render_sedov_density_radius(outputs: dict[str, SedovOutput]) -> tuple[Path,
     residual_axis.set_xlabel("Radius")
     residual_axis.set_ylabel("Density residual to Sedov-Taylor")
     residual_axis.set_xlim(left=0.0)
+    style_axis(residual_axis)
     residual_axis.legend(frameon=False)
     image_path = streamline.vis_artifact_path(SEDOV_PLOT_NAME)
     fig.savefig(image_path, bbox_inches="tight", dpi=200)

@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from dataclasses import dataclass
 import numpy as np
+from mpl_toolkits.axes_grid1 import make_axes_locatable
 from pathlib import Path
 from typing import Any
 
@@ -326,6 +327,25 @@ def _variable_index(var: int | str, nvar: int) -> int:
     return index
 
 
+def style_axis(axis: Any) -> None:
+    """Apply the standard axis styling used by visualization regressions."""
+    axis.minorticks_on()
+    axis.tick_params(which="both", direction="in", top=True, right=True)
+
+
+def style_colorbar(axis: Any) -> None:
+    """Style a colorbar with inward major and minor ticks on both sides."""
+    axis.minorticks_on()
+    axis.tick_params(
+        which="both",
+        direction="in",
+        top=True,
+        bottom=True,
+        left=True,
+        right=True,
+    )
+
+
 def plot_output(
     stitched: StitchedOutput,
     var: int | str = 0,
@@ -388,7 +408,15 @@ def plot_output(
             f"{_problem_title(stitched.problem)} — step={stitched.step} "
             f"time={stitched.time:.6g}"
         )
-        plt.colorbar(mesh, label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
+        colorbar_axis = make_axes_locatable(ax).append_axes(
+            "right", size="5%", pad=0.1
+        )
+        fig.colorbar(
+            mesh,
+            cax=colorbar_axis,
+            label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}",
+        )
+        style_colorbar(colorbar_axis)
 
     elif ndim == 3:
         if axis not in (0, 1, 2):
@@ -429,13 +457,20 @@ def plot_output(
             f"{_problem_title(stitched.problem)} — step={stitched.step} "
             f"time={stitched.time:.6g} slice axis={axis} index={slice_index}"
         )
-        plt.colorbar(label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}")
+        colorbar_axis = make_axes_locatable(ax).append_axes(
+            "right", size="5%", pad=0.1
+        )
+        fig.colorbar(
+            mesh,
+            cax=colorbar_axis,
+            label=variable_names[var_index] if var_index < len(variable_names) else f"var{var_index}",
+        )
+        style_colorbar(colorbar_axis)
     else:
         raise ValueError(f"unsupported dimensionality: {ndim}")
 
     ax.margins(tight=True)
-    ax.minorticks_on()
-    ax.tick_params(which="both", direction="in", top=True, right=True)
+    style_axis(ax)
 
     return fig, ax
 
