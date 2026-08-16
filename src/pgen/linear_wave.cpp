@@ -27,11 +27,25 @@ namespace problem {
     constexpr Real sound_speed = static_cast<Real>(1.2909944487358056);
 
     detail::InitializeCells(block, [&](const int, const int, const int, const Real x,
-                                       const Real, const Real, HydroState* primitive) {
-      const Real phase = two_pi * (x - config.x1min) / (config.x1max - config.x1min);
+                                       const Real y, const Real z,
+                                       HydroState* primitive) {
+      Real coordinate = x;
+      Real lower = config.x1min;
+      Real upper = config.x1max;
+      if (problem_config::axis == 1) {
+        coordinate = y;
+        lower = config.x2min;
+        upper = config.x2max;
+      } else if (problem_config::axis == 2) {
+        coordinate = z;
+        lower = config.x3min;
+        upper = config.x3max;
+      }
+      const Real phase = two_pi * (coordinate - lower) / (upper - lower);
       const Real perturbation = amplitude * std::sin(phase);
       (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0) + perturbation;
-      (*primitive)[ArrayIndex(hydro_index::iv1)] = sound_speed * perturbation;
+      (*primitive)[ArrayIndex(hydro_index::MomentumIndex(problem_config::axis))] =
+          sound_speed * perturbation;
       (*primitive)[ArrayIndex(hydro_index::ien)] =
           static_cast<Real>(1.0) + (eos::gamma * perturbation);
     });

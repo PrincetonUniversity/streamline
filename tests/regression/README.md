@@ -5,6 +5,7 @@ This directory mirrors the Athena++ regression-test layout:
 - `run_tests.py`: top-level runner
 - `scripts/tests/<suite>/<test>.py`: individual regression tests
 - `scripts/utils/streamline.py`: shared build/run helpers
+- `scripts/coverage_manifest.py`: source-to-preset coverage inventory
 
 From the repository root, run:
 
@@ -57,6 +58,12 @@ Each test module must define:
 - `prepare()`
 - `run()`
 - `analyze()`
+
+The coverage manifest classifies each problem generator as compile/self-test,
+evolved numerical, and visual coverage. The `pgen/coverage_manifest` test
+compares it with the actual `src/pgen/*.cpp` inventory and input presets, so a
+new generator cannot be silently omitted. Visual artifacts supplement the
+numerical analyzers; they are not substitutes for them.
 
 The runner restores the original `settings.mk` after each test and builds into
 `tests/regression/bin/` and `tests/regression/obj/` so the main workspace build

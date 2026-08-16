@@ -70,6 +70,10 @@ define block_index_scheme_code
 $(if $(filter row_major,$(1)),0,$(if $(filter morton z_order,$(1)),1,$(if $(filter hilbert,$(1)),2,$(error BLOCK_INDEX_SCHEME must be one of: row_major, morton, z_order, hilbert (got '$(1)')))))
 endef
 
+define problem_axis_code
+$(if $(filter x1,$(1)),0,$(if $(filter x2,$(1)),1,$(if $(filter x3,$(1)),2,$(error PROBLEM_AXIS must be x1, x2, or x3 (got '$(1)')))))
+endef
+
 # Compiler choice
 
 ifndef COMPILER_CHOICE
@@ -143,6 +147,8 @@ LDLIBS := $(HDF5_LDLIBS) $(EXTRA_LDLIBS)
 
 # Flux solver
 
+PROBLEM_AXIS ?= x1
+
 ifeq ($(FLUX_SOLVER),hllc)
 FLUX_SRC_FILE := src/flux/flux_hllc.cpp
 else ifeq ($(FLUX_SOLVER),llf)
@@ -177,7 +183,8 @@ DEFS := $(EXTRA_DEFS) -DSTREAM_DIM=$(STREAM_DIM) -DSTREAM_GPU=$(STREAM_GPU) \
         -DBOUNDARY_X3_LOWER=$(call boundary_code,$(IX3_BC)) \
         -DBOUNDARY_X3_UPPER=$(call boundary_code,$(OX3_BC)) \
         -DBLOCK_NX1=$(BLOCK_NX1) -DBLOCK_NX2=$(BLOCK_NX2) -DBLOCK_NX3=$(BLOCK_NX3) \
-        -DBLOCK_INDEX_SCHEME=$(call block_index_scheme_code,$(BLOCK_INDEX_SCHEME))
+        -DBLOCK_INDEX_SCHEME=$(call block_index_scheme_code,$(BLOCK_INDEX_SCHEME)) \
+        -DPROBLEM_AXIS=$(call problem_axis_code,$(PROBLEM_AXIS))
 CPP_STYLE_FILES := $(shell find src python_bindings -type f \( -name '*.cpp' -o -name '*.hpp' \) | sort)
 PY_STYLE_FILES := $(shell find tests tools -type f -name '*.py' | sort)
 # By default, C++ style checks are incremental. Use STYLE_ALL=1 to check the
@@ -213,7 +220,7 @@ REGRESSION_ARGS ?=
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression vis-test pybind pybind-test format-check format-fix \
+.PHONY : all dirs clean test regression regression-fast regression-gpu-build vis-test pybind pybind-test format-check format-fix \
          tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check
 .NOTPARALLEL: check-all full-test
 
@@ -240,7 +247,7 @@ $(EXECUTABLE) : $(OBJ_FILES)
 
 # Create objects from source files
 
-$(OBJ_DIR)%.o : %.cpp $(HPP_FILES)
+$(OBJ_DIR)%.o : %.cpp $(HPP_FILES) $(SETUP_FILE)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(DEFS) -c $< -o $@
 
 DOCS_STYLE_PREREQS := $(TIDY_CPP_STYLE_FILES) $(PY_STYLE_FILES)
@@ -272,6 +279,12 @@ test : all
 
 regression :
 	$(PROJECT_PYTHON) tests/regression/run_tests.py $(REGRESSION_ARGS)
+
+regression-fast :
+	$(PROJECT_PYTHON) tests/regression/run_tests.py --log-level info pgen/coverage_manifest
+
+regression-gpu-build :
+	$(PROJECT_PYTHON) tests/regression/run_tests.py --log-level info pgen/build_modes
 
 vis-test :
 	$(PROJECT_PYTHON) tests/regression/run_tests.py $(REGRESSION_ARGS) vis

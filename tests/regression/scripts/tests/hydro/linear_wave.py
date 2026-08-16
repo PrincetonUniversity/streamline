@@ -22,13 +22,34 @@ def prepare() -> None:
     global PASSED
     PASSED = False
     streamline.clean_runtime_dirs()
+    cases = {
+        (nx1, solver, axis)
+        for solver in ("hllc", "llf")
+        for nx1 in (64, 128)
+        for axis in ("x1",)
+    }
+    cases.update((64, "hllc", axis) for axis in ("x2", "x3"))
+    for nx1, solver, axis in sorted(cases):
+        _configure(nx1, solver, axis)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(nx1, solver, axis))
 
 
-def _configure(nx1: int) -> None:
+def _configure(nx1: int, solver: str, axis: str = "x1") -> None:
     streamline.apply_input_preset("linear_wave")
-    streamline.set_setting("SIM_NX1", str(nx1))
-    streamline.set_setting("BLOCK_NX1", str(nx1 // 2))
-    streamline.set_setting("FLUX_SOLVER", "hllc")
+    direction = {"x1": 0, "x2": 1, "x3": 2}[axis]
+    streamline.set_setting("PROBLEM_AXIS", axis)
+    streamline.set_setting("STREAM_DIM", str(direction + 1))
+    for index in range(3):
+        value = nx1 if index == direction else 4
+        block_value = nx1 // 2 if index == direction else 4
+        streamline.set_setting(f"SIM_NX{index + 1}", str(value))
+        streamline.set_setting(f"BLOCK_NX{index + 1}", str(block_value))
+    streamline.set_setting("FLUX_SOLVER", solver)
+
+
+def _variant_name(nx1: int, solver: str, axis: str) -> str:
+    return f"linear_wave_{solver}_{nx1}_{axis}"
 
 
 def _exact_solution(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -40,20 +61,27 @@ def _exact_solution(x: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     return density, velocity, pressure
 
 
-def _run_case(nx1: int) -> tuple[float, float, float]:
-    _configure(nx1)
-    streamline.build()
+def _run_case(nx1: int, solver: str, axis: str = "x1") -> tuple[float, float, float]:
+    _configure(nx1, solver, axis)
     output_prefix = streamline.output_prefix(f"linear_wave_{nx1}")
     streamline.run_binary(
         "--final-time",
         str(FINAL_TIME),
         "--x1-boundary",
         "periodic",
+        "--x2-boundary",
+        "periodic",
+        "--x3-boundary",
+        "periodic",
         "--output-prefix",
         str(output_prefix),
+        executable=streamline.variant_executable(_variant_name(nx1, solver, axis)),
     )
     final_index = streamline.latest_output_index(output_prefix)
-    density, velocity, pressure = streamline.active_line_density_velocity_pressure(output_prefix, final_index)
+    axis_index = {"x1": 0, "x2": 1, "x3": 2}[axis]
+    density, velocity, pressure = streamline.active_line_density_velocity_pressure(
+        output_prefix, final_index, axis=axis_index
+    )
     x = (np.arange(nx1, dtype=float) + 0.5) / nx1
     exact_density, exact_velocity, exact_pressure = _exact_solution(x)
     density_error = float(np.mean(np.abs(density - exact_density)))
@@ -64,26 +92,26 @@ def _run_case(nx1: int) -> tuple[float, float, float]:
 
 def run() -> None:
     global PASSED
-    coarse = _run_case(64)
-    fine = _run_case(128)
-    LOG.info(
-        "linear wave errors: coarse=(rho=%0.3e, vx=%0.3e, p=%0.3e) fine=(rho=%0.3e, vx=%0.3e, p=%0.3e)",
-        coarse[0],
-        coarse[1],
-        coarse[2],
-        fine[0],
-        fine[1],
-        fine[2],
-    )
+    PASSED = True
+    for solver in ("hllc", "llf"):
+        coarse = _run_case(64, solver)
+        fine = _run_case(128, solver)
+        ratios = tuple(coarse[index] / fine[index] for index in range(3))
+        LOG.info(
+            "linear wave solver=%s coarse=(rho=%0.3e, vx=%0.3e, p=%0.3e) "
+            "fine=(rho=%0.3e, vx=%0.3e, p=%0.3e) ratios=(%0.2f, %0.2f, %0.2f)",
+            solver, coarse[0], coarse[1], coarse[2], fine[0], fine[1], fine[2],
+            ratios[0], ratios[1], ratios[2],
+        )
+        PASSED = PASSED and all(ratio > 1.8 for ratio in ratios)
+        PASSED = PASSED and fine[0] < 2.0e-5 and fine[1] < 2.0e-5 and fine[2] < 2.5e-5
 
-    PASSED = (
-        coarse[0] / fine[0] > 1.8
-        and coarse[1] / fine[1] > 1.8
-        and coarse[2] / fine[2] > 1.8
-        and fine[0] < 2.0e-5
-        and fine[1] < 2.0e-5
-        and fine[2] < 2.5e-5
-    )
+    reference = _run_case(64, "hllc", "x1")
+    for axis in ("x2", "x3"):
+        values = _run_case(64, "hllc", axis)
+        differences = tuple(abs(values[index] - reference[index]) for index in range(3))
+        LOG.info("linear wave directional axis=%s errors=%s differences=%s", axis, values, differences)
+        PASSED = PASSED and all(difference < 1.0e-8 for difference in differences)
 
 
 def analyze() -> bool:

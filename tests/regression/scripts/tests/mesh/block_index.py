@@ -20,6 +20,10 @@ LOG = regression_logging.get_logger(__name__)
 def prepare() -> None:
     RESULTS.clear()
     streamline.clean_runtime_dirs()
+    for scheme in ("row_major", "morton", "hilbert"):
+        _configure(scheme)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(scheme))
 
 
 def _configure(scheme: str) -> None:
@@ -31,6 +35,10 @@ def _configure(scheme: str) -> None:
     streamline.set_setting("BLOCK_NX2", "64")
     streamline.set_setting("BLOCK_NX3", "1")
     streamline.set_setting("BLOCK_INDEX_SCHEME", scheme)
+
+
+def _variant_name(scheme: str) -> str:
+    return f"block_index_{scheme}"
 
 
 def _gid_mapping(path: Path) -> list[tuple[tuple[int, int, int], int]]:
@@ -56,13 +64,16 @@ def run() -> None:
 
     for scheme in ("row_major", "morton", "hilbert"):
         _configure(scheme)
-        streamline.build()
+        executable = streamline.variant_executable(_variant_name(scheme))
 
-        self_test_output = streamline.run_binary("--self-test")
+        self_test_output = streamline.run_binary("--self-test", executable=executable)
         self_test_passed = "self-test: PASS" in self_test_output
 
         output_prefix = streamline.output_prefix(f"block_index_{scheme}")
-        streamline.run_binary("--max-steps", "0", "--output-prefix", str(output_prefix))
+        streamline.run_binary(
+            "--max-steps", "0", "--output-prefix", str(output_prefix),
+            executable=executable,
+        )
         output_path = streamline.output_path(output_prefix, 0)
         scheme_attr = streamline.h5_attribute(output_prefix, 0, "block_index_scheme")
         gid_mapping = _gid_mapping(output_path)

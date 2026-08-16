@@ -105,6 +105,14 @@ namespace sim {
   constexpr int default_nx3 = (ndim >= 3) ? SIM_NX3 : 1;
 }  // namespace sim
 
+/** @brief Compile-time axis selected by axis-aware problem generators. */
+namespace problem_config {
+#ifndef PROBLEM_AXIS
+#define PROBLEM_AXIS 0
+#endif
+  constexpr int axis = PROBLEM_AXIS;
+}  // namespace problem_config
+
 /**
  * @brief Compile-time block dimensions and ghost-zone-expanded extents.
  */

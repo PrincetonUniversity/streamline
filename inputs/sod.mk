@@ -2,6 +2,7 @@
 
 PROBLEM_FILE = sod.cpp
 FLUX_SOLVER = hllc
+PROBLEM_AXIS = x1
 
 STREAM_DIM = 2
 STREAM_GPU = 0

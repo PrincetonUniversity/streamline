@@ -39,7 +39,7 @@ class LevelColorFormatter(logging.Formatter):
         color = self.COLORS.get(record.levelno, "")
         try:
             record.levelname = f"{color}{original_levelname:<7}{self.RESET}"
-            name = original_name.lstrip("streamline.regression.")
+            name = original_name.removeprefix("streamline.regression.")
             record.name = f"{self.DIM}{name}{self.RESET}"
             return super().format(record)
         finally:

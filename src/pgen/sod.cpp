@@ -20,17 +20,29 @@ namespace problem {
    * @param block Block whose active cells are initialized.
    */
   void InitializeBlock(const SimulationConfig& config, MeshBlock* block) {
-    const Real midpoint = static_cast<Real>(0.5) * (config.x1min + config.x1max);
-    detail::InitializeCells(block, [&](const int, const int, const int, const Real x,
-                                       const Real, const Real, HydroState* primitive) {
-      if (x < midpoint) {
-        (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
-        (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.0);
-      } else {
-        (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(0.125);
-        (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(0.1);
-      }
-    });
+    Real midpoint = static_cast<Real>(0.5) * (config.x1min + config.x1max);
+    if (problem_config::axis == 1) {
+      midpoint = static_cast<Real>(0.5) * (config.x2min + config.x2max);
+    } else if (problem_config::axis == 2) {
+      midpoint = static_cast<Real>(0.5) * (config.x3min + config.x3max);
+    }
+    detail::InitializeCells(
+        block, [&](const int, const int, const int, const Real x, const Real y,
+                   const Real z, HydroState* primitive) {
+          Real coordinate = x;
+          if (problem_config::axis == 1) {
+            coordinate = y;
+          } else if (problem_config::axis == 2) {
+            coordinate = z;
+          }
+          if (coordinate < midpoint) {
+            (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(1.0);
+            (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.0);
+          } else {
+            (*primitive)[ArrayIndex(hydro_index::idn)] = static_cast<Real>(0.125);
+            (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(0.1);
+          }
+        });
   }
 
   bool FillBoundary(const SimulationConfig& config, MeshBlock* block, const Face face,

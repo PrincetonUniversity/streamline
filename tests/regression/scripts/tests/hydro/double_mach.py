@@ -19,14 +19,13 @@ def prepare() -> None:
     global PASSED
     PASSED = False
     streamline.clean_runtime_dirs()
-
-
-def run() -> None:
-    global PASSED
     streamline.apply_input_preset("double_mach")
     streamline.set_setting("FLUX_SOLVER", "hllc")
     streamline.build()
 
+
+def run() -> None:
+    global PASSED
     output_prefix = streamline.output_prefix("double_mach")
     output = streamline.run_binary(
         "--final-time",

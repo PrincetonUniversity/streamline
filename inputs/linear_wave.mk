@@ -2,6 +2,7 @@
 
 PROBLEM_FILE = linear_wave.cpp
 FLUX_SOLVER = hllc
+PROBLEM_AXIS = x1
 
 STREAM_DIM = 1
 STREAM_GPU = 0

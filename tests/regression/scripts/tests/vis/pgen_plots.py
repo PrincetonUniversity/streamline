@@ -14,6 +14,7 @@ os.environ.setdefault("MPLBACKEND", "Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 
+from scripts import coverage_manifest
 from scripts.utils import regression_logging
 from scripts.utils import streamline
 from tools.stream_vis import plot_output
@@ -29,14 +30,17 @@ class PlotCase:
     subplot_kwargs: dict[str, Any] | None
 
 
-CASES = (
-    PlotCase("sod", "density", {"mean_over_axes": 0}, None),
-    PlotCase("blast_wave", "density", None, None),
-    PlotCase("linear_wave", "density", None, None),
-    PlotCase("double_mach", "density", None, {"aspect": "equal"}),
-    PlotCase("kelvin_helmholtz", "density", None, None),
-    PlotCase("blast", "density", None, None),
-    PlotCase("carbuncle", "density", None, None),
+PLOT_OPTIONS = {
+    "sod": ({"mean_over_axes": 0}, None),
+    "double_mach": (None, {"aspect": "equal"}),
+}
+CASES = tuple(
+    PlotCase(
+        preset,
+        "density",
+        *PLOT_OPTIONS.get(preset, (None, None)),
+    )
+    for preset in coverage_manifest.visual_presets()
 )
 SEDOV_PLOT_NAME = "sedov_density_radius"
 SEDOV_SHOW_RAW_SCATTER = False
@@ -55,6 +59,18 @@ def prepare() -> None:
     sedov_image = streamline.vis_artifact_path(SEDOV_PLOT_NAME)
     if sedov_image.exists():
         sedov_image.unlink()
+    for case in CASES:
+        streamline.apply_input_preset(case.preset)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(case.preset))
+    for preset in ("sedov_octant", "sedov_full"):
+        streamline.apply_input_preset(preset)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(preset))
+
+
+def _variant_name(preset: str) -> str:
+    return f"vis_{preset}"
 
 
 def _sedov_density_profile(xi: np.ndarray, gamma: float = 5.0 / 3.0) -> np.ndarray:
@@ -114,11 +130,10 @@ SedovOutput = tuple[np.ndarray, tuple[float, float, float], tuple[float, float, 
 SedovRun = tuple[Path, int, tuple[int, int, int]]
 
 
-def _build_and_run_sedov_density_radius() -> dict[str, SedovRun] | None:
+def _run_sedov_density_radius() -> dict[str, SedovRun] | None:
     runs: dict[str, SedovRun] = {}
     for preset, label in (("sedov_octant", "octant"), ("sedov_full", "full domain")):
         streamline.apply_input_preset(preset)
-        streamline.build()
         output_prefix = streamline.output_prefix(f"vis_{preset}")
         # Capture this before applying the next preset, which mutates the
         # shared settings file.
@@ -130,6 +145,7 @@ def _build_and_run_sedov_density_radius() -> dict[str, SedovRun] | None:
         output = streamline.run_binary(
             "--final-time", "0.08", "--output-interval", "0",
             "--output-prefix", str(output_prefix),
+            executable=streamline.variant_executable(_variant_name(preset)),
         )
         if "completed step=" not in output:
             LOG.error("Sedov visual run did not report completion for preset=%s", preset)
@@ -330,9 +346,11 @@ def _render_sedov_density_radius(outputs: dict[str, SedovOutput]) -> tuple[Path,
 
 def _render_case(case: PlotCase) -> tuple[Path, bool]:
     streamline.apply_input_preset(case.preset)
-    streamline.build()
     output_prefix = streamline.output_prefix(f"vis_{case.preset}")
-    output = streamline.run_binary("--output-prefix", str(output_prefix))
+    output = streamline.run_binary(
+        "--output-prefix", str(output_prefix),
+        executable=streamline.variant_executable(_variant_name(case.preset)),
+    )
     if "completed step=" not in output:
         LOG.error("visual run did not report completion for preset=%s", case.preset)
         return streamline.vis_artifact_path(case.preset), False
@@ -367,7 +385,7 @@ def run() -> None:
     for case in CASES:
         image_path, passed = _render_case(case)
         RESULTS.append((case.preset, image_path, passed))
-    runs = _build_and_run_sedov_density_radius()
+    runs = _run_sedov_density_radius()
     if runs is None:
         image_path, passed = streamline.vis_artifact_path(SEDOV_PLOT_NAME), False
     else:

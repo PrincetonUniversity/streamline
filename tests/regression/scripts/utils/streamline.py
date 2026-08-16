@@ -419,13 +419,26 @@ def build() -> str:
     return run_command(*make_args(), output_level=regression_logging.MAKE_LEVEL)
 
 
-def run_binary(*args: str) -> str:
-    command = ["env", "OMPI_MCA_btl=self", str(EXECUTABLE), *args]
+def variant_executable(name: str) -> Path:
+    return BIN_DIR / f"streamline_{name}"
+
+
+def save_built_executable(name: str) -> Path:
+    destination = variant_executable(name)
+    shutil.copy2(EXECUTABLE, destination)
+    return destination
+
+
+def run_binary(*args: str, executable: Path | None = None) -> str:
+    command = ["env", "OMPI_MCA_btl=self", str(executable or EXECUTABLE), *args]
     return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
 
 
-def run_mpi_binary(ranks: int, *args: str) -> str:
-    command = ["mpiexec", "--oversubscribe", "-n", str(ranks), str(EXECUTABLE), *args]
+def run_mpi_binary(ranks: int, *args: str, executable: Path | None = None) -> str:
+    command = [
+        "mpirun", "--oversubscribe", "-n", str(ranks),
+        str(executable or EXECUTABLE), *args,
+    ]
     return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
 
 
@@ -460,6 +473,54 @@ def h5_dataset(prefix: Path, output_index: int, dataset: str) -> tuple[tuple[int
     dims = tuple(int(dim) for dim in data.shape)
     values = [float(value) for value in data.reshape(-1)]
     return dims, values
+
+
+def validate_hdf5_contract(path: Path) -> dict[str, object]:
+    """Validate the metadata and per-block shape contract of one snapshot."""
+    required_root = {
+        "stream_dim", "nvar", "step", "time", "nranks", "problem", "flux",
+        "block_index_scheme",
+    }
+    required_block = {
+        "gid", "logical_i", "logical_j", "logical_k", "x1min", "x1max",
+        "x2min", "x2max", "x3min", "x3max",
+    }
+    with h5py.File(path, "r") as handle:
+        missing_root = sorted(required_root - set(handle.attrs))
+        if missing_root:
+            raise ValueError(f"missing root HDF5 attributes: {', '.join(missing_root)}")
+        if "blocks" not in handle:
+            raise ValueError("missing HDF5 /blocks group")
+        block_groups = list(handle["blocks"].values())
+        if not block_groups:
+            raise ValueError("HDF5 /blocks group is empty")
+        gids: list[int] = []
+        logicals: list[tuple[int, int, int]] = []
+        shape: tuple[int, ...] | None = None
+        for group in block_groups:
+            missing_block = sorted(required_block - set(group.attrs))
+            if missing_block:
+                raise ValueError(
+                    f"missing block HDF5 attributes: {', '.join(missing_block)}"
+                )
+            if "conserved" not in group:
+                raise ValueError("block is missing conserved dataset")
+            dataset = group["conserved"]
+            if dataset.ndim != 4 or not np.issubdtype(dataset.dtype, np.floating):
+                raise ValueError(
+                    f"conserved dataset has incompatible type/shape: {dataset.dtype} {dataset.shape}"
+                )
+            if shape is None:
+                shape = tuple(int(value) for value in dataset.shape)
+            elif tuple(dataset.shape) != shape:
+                raise ValueError("conserved datasets have incompatible shapes")
+            gids.append(int(group.attrs["gid"]))
+            logicals.append(tuple(int(group.attrs[key]) for key in ("logical_i", "logical_j", "logical_k")))
+        if sorted(gids) != list(range(len(gids))):
+            raise ValueError("block gids are not compact and unique")
+        if len(set(logicals)) != len(logicals):
+            raise ValueError("block logical indices are not unique")
+        return {"block_count": len(block_groups), "shape": shape, "gids": tuple(sorted(gids))}
 
 
 def stitched_conserved(prefix: Path, output_index: int) -> tuple[np.ndarray, tuple[float, float, float], tuple[float, float, float]]:
@@ -531,14 +592,19 @@ def stitched_conserved(prefix: Path, output_index: int) -> tuple[np.ndarray, tup
     return stitched, (lower[0], lower[1], lower[2]), (upper[0], upper[1], upper[2])
 
 
-def active_line_density_velocity_pressure(prefix: Path, output_index: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+def active_line_density_velocity_pressure(
+    prefix: Path, output_index: int, axis: int = 0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     conserved, _, _ = stitched_conserved(prefix, output_index)
-    if conserved.shape[1] != 1 or conserved.shape[2] != 1:
-        raise ValueError(f"expected 1D stitched output, got {conserved.shape}")
-
-    density = conserved[0, 0, 0, :]
-    momentum = conserved[1, 0, 0, :]
-    total_energy = conserved[-1, 0, 0, :]
+    dimensions = [conserved.shape[3], conserved.shape[2], conserved.shape[1]]
+    selectors = [0, 0, 0]
+    for index, size in enumerate(dimensions):
+        if index != axis:
+            selectors[2 - index] = size // 2
+    selectors[2 - axis] = slice(None)
+    density = conserved[(0, *selectors)]
+    momentum = conserved[(1 + axis, *selectors)]
+    total_energy = conserved[(-1, *selectors)]
     velocity = momentum / density
     gamma = 5.0 / 3.0
     pressure = np.maximum((total_energy - 0.5 * density * velocity * velocity) * (gamma - 1.0), 0.0)

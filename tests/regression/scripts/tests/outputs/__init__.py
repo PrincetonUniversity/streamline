@@ -1,0 +1,1 @@
+"""Output-format regression tests."""

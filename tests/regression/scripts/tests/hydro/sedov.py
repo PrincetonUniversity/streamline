@@ -21,6 +21,14 @@ def prepare() -> None:
     global PASSED
     PASSED = False
     streamline.clean_runtime_dirs()
+    for preset in ("sedov_octant", "sedov_full"):
+        streamline.apply_input_preset(preset)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(preset))
+
+
+def _variant_name(preset: str) -> str:
+    return f"sedov_{preset}"
 
 
 def _primitive(conserved: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -48,21 +56,21 @@ def _shock_radius(density: np.ndarray, lower: tuple[float, float, float], upper:
 def run() -> None:
     global PASSED
     streamline.apply_input_preset("sedov_octant")
-    streamline.build()
     octant_prefix = streamline.output_prefix("sedov_octant")
     streamline.run_binary(
         "--final-time", str(FINAL_TIME), "--output-interval", "0",
         "--output-prefix", str(octant_prefix),
+        executable=streamline.variant_executable(_variant_name("sedov_octant")),
     )
     octant_index = streamline.latest_output_index(octant_prefix)
     octant, octant_lower, octant_upper = streamline.stitched_conserved(octant_prefix, octant_index)
 
     streamline.apply_input_preset("sedov_full")
-    streamline.build()
     full_prefix = streamline.output_prefix("sedov_full")
     streamline.run_binary(
         "--final-time", str(FINAL_TIME), "--output-interval", "0",
         "--output-prefix", str(full_prefix),
+        executable=streamline.variant_executable(_variant_name("sedov_full")),
     )
     full_index = streamline.latest_output_index(full_prefix)
     full, full_lower, full_upper = streamline.stitched_conserved(full_prefix, full_index)

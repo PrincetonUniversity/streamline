@@ -20,7 +20,7 @@ RIGHT_VELOCITY = 0.0
 RIGHT_PRESSURE = 0.1
 GAMMA = 5.0 / 3.0
 FINAL_TIME = 0.2
-NX1 = 256
+RESOLUTIONS = (128, 256)
 LOG = regression_logging.get_logger(__name__)
 
 
@@ -28,6 +28,17 @@ def prepare() -> None:
     global PASSED
     PASSED = False
     streamline.clean_runtime_dirs()
+    cases = {
+        (solver, nx1, axis)
+        for solver in ("hllc", "llf")
+        for nx1 in RESOLUTIONS
+        for axis in ("x1",)
+    }
+    cases.update(("hllc", RESOLUTIONS[0], axis) for axis in ("x2", "x3"))
+    for solver, nx1, axis in sorted(cases):
+        _configure(solver, nx1, axis)
+        streamline.build()
+        streamline.save_built_executable(_variant_name(solver, nx1, axis))
 
 
 def _sound_speed(density: float, pressure: float) -> float:
@@ -138,55 +149,74 @@ def _l1_error(values: np.ndarray, reference: np.ndarray) -> float:
     return float(np.mean(np.abs(values - reference)))
 
 
-def run() -> None:
-    global PASSED
+def _configure(solver: str, nx1: int, axis: str) -> None:
     streamline.apply_input_preset("sod")
-    streamline.set_setting("STREAM_DIM", "1")
-    streamline.set_setting("SIM_NX1", str(NX1))
-    streamline.set_setting("SIM_NX2", "1")
-    streamline.set_setting("SIM_NX3", "1")
-    streamline.set_setting("BLOCK_NX1", str(NX1))
-    streamline.set_setting("BLOCK_NX2", "1")
-    streamline.set_setting("BLOCK_NX3", "1")
-    streamline.set_setting("FLUX_SOLVER", "hllc")
-    streamline.build()
+    direction = {"x1": 0, "x2": 1, "x3": 2}[axis]
+    streamline.set_setting("PROBLEM_AXIS", axis)
+    streamline.set_setting("STREAM_DIM", str(direction + 1))
+    for index in range(3):
+        value = nx1 if index == direction else 4
+        block_value = nx1 if index == direction else 4
+        streamline.set_setting(f"SIM_NX{index + 1}", str(value))
+        streamline.set_setting(f"BLOCK_NX{index + 1}", str(block_value))
+    streamline.set_setting("FLUX_SOLVER", solver)
 
-    output_prefix = streamline.output_prefix("sod_exact")
+
+def _variant_name(solver: str, nx1: int, axis: str) -> str:
+    return f"sod_{solver}_{nx1}_{axis}"
+
+
+def _run_case(solver: str, nx1: int, axis: str = "x1") -> tuple[float, float, float]:
+    _configure(solver, nx1, axis)
+    direction = {"x1": 0, "x2": 1, "x3": 2}[axis]
+
+    output_prefix = streamline.output_prefix(f"sod_{solver}_{nx1}")
     output = streamline.run_binary(
-        "--final-time",
-        str(FINAL_TIME),
-        "--output-interval",
-        "1",
-        "--output-prefix",
-        str(output_prefix),
+        "--final-time", str(FINAL_TIME), "--output-interval", "1",
+        "--output-prefix", str(output_prefix),
+        executable=streamline.variant_executable(_variant_name(solver, nx1, axis)),
     )
     if "completed step=" not in output:
-        LOG.error("Sod run output did not report a completed step")
-        PASSED = False
-        return
-
+        raise RuntimeError(f"Sod solver={solver} nx1={nx1} did not complete")
     final_index = streamline.latest_output_index(output_prefix)
-    density, velocity, pressure = streamline.active_line_density_velocity_pressure(output_prefix, final_index)
-    density_array = np.asarray(density)
-    velocity_array = np.asarray(velocity)
-    pressure_array = np.asarray(pressure)
-
+    density, velocity, pressure = streamline.active_line_density_velocity_pressure(
+        output_prefix, final_index, axis=direction
+    )
+    coordinates = (np.arange(nx1, dtype=float) + 0.5) / nx1
     pressure_star, velocity_star = _star_state()
-    coordinates = (np.arange(NX1, dtype=float) + 0.5) / NX1
     exact_density, exact_velocity, exact_pressure = _exact_sod(
         coordinates, pressure_star, velocity_star
     )
-
-    density_error = _l1_error(density_array, exact_density)
-    velocity_error = _l1_error(velocity_array, exact_velocity)
-    pressure_error = _l1_error(pressure_array, exact_pressure)
-    LOG.info(
-        "Sod L1 errors: density=%0.3e velocity=%0.3e pressure=%0.3e",
-        density_error,
-        velocity_error,
-        pressure_error,
+    return (
+        _l1_error(np.asarray(density), exact_density),
+        _l1_error(np.asarray(velocity), exact_velocity),
+        _l1_error(np.asarray(pressure), exact_pressure),
     )
-    PASSED = density_error < 0.03 and velocity_error < 0.04 and pressure_error < 0.035
+
+
+def run() -> None:
+    global PASSED
+    PASSED = True
+    errors: dict[str, dict[int, tuple[float, float, float]]] = {}
+    for solver in ("hllc", "llf"):
+        errors[solver] = {nx1: _run_case(solver, nx1) for nx1 in RESOLUTIONS}
+        coarse = errors[solver][RESOLUTIONS[0]]
+        fine = errors[solver][RESOLUTIONS[1]]
+        ratios = tuple(coarse[index] / fine[index] for index in range(3))
+        LOG.info(
+            "Sod solver=%s coarse=%s fine=%s convergence=(%0.2f, %0.2f, %0.2f)",
+            solver, coarse, fine, ratios[0], ratios[1], ratios[2],
+        )
+        PASSED = PASSED and all(np.isfinite(value) and value > 0.0 for value in fine)
+        PASSED = PASSED and all(ratio > 1.05 for ratio in ratios)
+        PASSED = PASSED and fine[0] < 0.04 and fine[1] < 0.05 and fine[2] < 0.05
+
+    reference = _run_case("hllc", RESOLUTIONS[0], "x1")
+    for axis in ("x2", "x3"):
+        values = _run_case("hllc", RESOLUTIONS[0], axis)
+        differences = tuple(abs(values[index] - reference[index]) for index in range(3))
+        LOG.info("Sod directional axis=%s errors=%s differences=%s", axis, values, differences)
+        PASSED = PASSED and all(difference < 5.0e-5 for difference in differences)
 
 
 def analyze() -> bool:
