@@ -1,5 +1,9 @@
 """HDF5 schema, block metadata, and stitched-state regression checks."""
 
+## @file
+## HDF5 schema, block metadata, and stitched-state regression checks.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 import shutil
@@ -79,3 +83,5 @@ def run() -> None:
 
 def analyze() -> bool:
     return PASSED
+
+## @endcond

@@ -21,7 +21,7 @@ We welcome contributions to the streamline repository! Please see the [CONTRIBUT
 
 Streamline has been heavily *vibe-coded*, with substantial AI assistance in its
 development. AI-assisted contributions are welcome, but every pull request must
-receive meaningful human review before merge.
+receive meaningful human review before submitting or merging.
 
 ## Documentation
 

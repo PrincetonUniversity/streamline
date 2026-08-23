@@ -107,9 +107,13 @@ namespace sim {
 
 /** @brief Compile-time axis selected by axis-aware problem generators. */
 namespace problem_config {
+/** @def PROBLEM_AXIS
+ * @brief Select the axis used by an axis-aware problem generator.
+ */
 #ifndef PROBLEM_AXIS
 #define PROBLEM_AXIS 0
 #endif
+  /** @brief Compile-time axis selected by axis-aware problem generators. */
   constexpr int axis = PROBLEM_AXIS;
 }  // namespace problem_config
 

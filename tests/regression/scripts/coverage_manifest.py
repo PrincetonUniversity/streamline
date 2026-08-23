@@ -5,6 +5,10 @@ than one input preset (Sedov is the current example), while aliases remain
 explicit in the preset list so the audit can distinguish them.
 """
 
+## @file
+## Problem-generator coverage manifest used by regression tests.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -79,3 +83,5 @@ def audit(repo_root: Path) -> list[str]:
     if missing_presets:
         errors.append(f"manifest presets without input files: {', '.join(missing_presets)}")
     return errors
+
+## @endcond

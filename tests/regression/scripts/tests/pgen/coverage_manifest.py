@@ -1,5 +1,9 @@
 """Regression audit for problem-generator registration completeness."""
 
+## @file
+## Regression audit for problem-generator registration completeness.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 from scripts import coverage_manifest
@@ -31,3 +35,5 @@ def run() -> None:
 
 def analyze() -> bool:
     return not RESULTS
+
+## @endcond

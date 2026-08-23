@@ -1,5 +1,9 @@
 """Compile-only coverage for streamline's optional GPU build mode."""
 
+## @file
+## Compile-only coverage for streamline's optional GPU build mode.
+## @cond DOXYGEN_SKIP_INTERNAL
+
 from __future__ import annotations
 
 from scripts.utils import regression_logging
@@ -32,3 +36,5 @@ def run() -> None:
 
 def analyze() -> bool:
     return PASSED
+
+## @endcond
