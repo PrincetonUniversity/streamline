@@ -21,6 +21,12 @@ RIGHT_PRESSURE = 0.1
 GAMMA = 5.0 / 3.0
 FINAL_TIME = 0.2
 RESOLUTIONS = (128, 256)
+MIN_CONVERGENCE_RATIO = 1.05
+FINE_ERROR_LIMITS = {
+    "hllc": (0.04, 0.05, 0.05),
+    "llf": (0.04, 0.05, 0.05),
+}
+DIRECTIONAL_ERROR_TOLERANCE = 5.0e-5
 LOG = regression_logging.get_logger(__name__)
 
 
@@ -182,6 +188,19 @@ def _run_case(solver: str, nx1: int, axis: str = "x1") -> tuple[float, float, fl
     density, velocity, pressure = streamline.active_line_density_velocity_pressure(
         output_prefix, final_index, axis=direction
     )
+    physical = bool(
+        np.all(np.isfinite(density))
+        and np.all(np.isfinite(velocity))
+        and np.all(np.isfinite(pressure))
+        and np.all(density > 0.0)
+        and np.all(pressure > 0.0)
+    )
+    if not physical:
+        LOG.error(
+            "Sod solver=%s nx1=%d axis=%s produced non-finite or non-positive primitive states",
+            solver, nx1, axis,
+        )
+        return (float("inf"),) * 3
     coordinates = (np.arange(nx1, dtype=float) + 0.5) / nx1
     pressure_star, velocity_star = _star_state()
     exact_density, exact_velocity, exact_pressure = _exact_sod(
@@ -208,15 +227,19 @@ def run() -> None:
             solver, coarse, fine, ratios[0], ratios[1], ratios[2],
         )
         PASSED = PASSED and all(np.isfinite(value) and value > 0.0 for value in fine)
-        PASSED = PASSED and all(ratio > 1.05 for ratio in ratios)
-        PASSED = PASSED and fine[0] < 0.04 and fine[1] < 0.05 and fine[2] < 0.05
+        PASSED = PASSED and all(ratio > MIN_CONVERGENCE_RATIO for ratio in ratios)
+        PASSED = PASSED and all(
+            error < limit for error, limit in zip(fine, FINE_ERROR_LIMITS[solver])
+        )
 
     reference = _run_case("hllc", RESOLUTIONS[0], "x1")
     for axis in ("x2", "x3"):
         values = _run_case("hllc", RESOLUTIONS[0], axis)
         differences = tuple(abs(values[index] - reference[index]) for index in range(3))
         LOG.info("Sod directional axis=%s errors=%s differences=%s", axis, values, differences)
-        PASSED = PASSED and all(difference < 5.0e-5 for difference in differences)
+        PASSED = PASSED and all(
+            difference < DIRECTIONAL_ERROR_TOLERANCE for difference in differences
+        )
 
 
 def analyze() -> bool:

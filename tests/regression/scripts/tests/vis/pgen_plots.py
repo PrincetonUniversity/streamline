@@ -44,8 +44,10 @@ CASES = tuple(
 )
 SEDOV_PLOT_NAME = "sedov_density_radius"
 SEDOV_SHOW_RAW_SCATTER = False
+MINIMUM_DENSITY_SPAN = {"blast": 1.0}
 
 RESULTS: list[tuple[str, Path, bool]] = []
+EXPENSIVE = True
 LOG = regression_logging.get_logger(__name__)
 
 
@@ -363,7 +365,29 @@ def _render_case(case: PlotCase) -> tuple[Path, bool]:
         int(streamline.setting_value("BLOCK_NX3")),
     )
     opt = dict(var=case.variable, plot_kwargs=case.plot_kwargs, subplot_kwargs=case.subplot_kwargs)
+    field_passed = True
     with stitch_output(output_prefix, final_index, block_shape=block_shape) as stitched:
+        density = np.asarray(stitched.data[0])
+        density_span = float(np.ptp(density)) if density.size else 0.0
+        if stitched.problem != case.preset:
+            LOG.error(
+                "visual output problem mismatch preset=%s problem=%s",
+                case.preset,
+                stitched.problem,
+            )
+            field_passed = False
+        if density.size == 0 or not np.all(np.isfinite(density)):
+            LOG.error("visual output density is empty or non-finite preset=%s", case.preset)
+            field_passed = False
+        minimum_span = MINIMUM_DENSITY_SPAN.get(case.preset)
+        if minimum_span is not None and density_span < minimum_span:
+            LOG.error(
+                "visual output lacks expected density structure preset=%s span=%.6e minimum=%.6e",
+                case.preset,
+                density_span,
+                minimum_span,
+            )
+            field_passed = False
         fig, _ = plot_output(stitched, **opt)
         fig.savefig(image_path, bbox_inches="tight", dpi=200)
         plt.close(fig)
@@ -378,7 +402,7 @@ def _render_case(case: PlotCase) -> tuple[Path, bool]:
         case.variable,
         image_path,
     )
-    return image_path, True
+    return image_path, field_passed
 
 
 def run() -> None:

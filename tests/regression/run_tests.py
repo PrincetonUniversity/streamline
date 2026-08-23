@@ -9,6 +9,7 @@ import argparse
 import importlib
 import logging
 import sys
+import time
 from pathlib import Path
 
 from scripts.utils import regression_logging
@@ -68,14 +69,19 @@ def select_tests(available: dict[str, str], selections: list[str]) -> list[tuple
 
 def run_test(test_id: str, module_name: str, logger: logging.Logger) -> bool:
     module = importlib.import_module(module_name)
-    logger.info("running %s", test_id)
+    expensive = bool(getattr(module, "EXPENSIVE", False))
+    logger.info("running %s%s", test_id, " (expensive)" if expensive else "")
     streamline.set_logger(logger)
     if not hasattr(module, "prepare") or not hasattr(module, "run") or not hasattr(module, "analyze"):
         raise AttributeError(f"{module_name} must define prepare(), run(), and analyze()")
 
-    module.prepare()
-    module.run()
-    passed = bool(module.analyze())
+    started = time.perf_counter()
+    try:
+        module.prepare()
+        module.run()
+        passed = bool(module.analyze())
+    finally:
+        logger.info("runtime test=%s seconds=%.3f", test_id, time.perf_counter() - started)
     if passed:
         logger.info("passed %s", test_id)
     else:
@@ -117,8 +123,16 @@ def main(argv: list[str]) -> int:
     coverage_accumulator = streamline.create_coverage_accumulator() if args.coverage else None
 
     failures: list[str] = []
+    skipped: list[str] = []
     try:
         for test_id, module_name in selected:
+            if test_id.startswith("vis/") and failures:
+                skipped.append(test_id)
+                logger.warning(
+                    "skipping %s because earlier numerical/structural tests failed",
+                    test_id,
+                )
+                continue
             streamline.restore_settings_text(run_settings)
             streamline.reset_runtime_dirs()
             test_logger = regression_logging.get_logger(test_id.replace("/", "."))
@@ -132,7 +146,10 @@ def main(argv: list[str]) -> int:
                 streamline.collect_coverage_snapshot(coverage_accumulator)
         streamline.restore_settings_text(original_settings)
         if failures:
-            logger.error("regression summary: %d failed, %d passed", len(failures), len(selected) - len(failures))
+            logger.error(
+                "regression summary: %d failed, %d passed, %d skipped",
+                len(failures), len(selected) - len(failures) - len(skipped), len(skipped),
+            )
             logger.error("failed tests: %s", ", ".join(failures))
         else:
             logger.info("regression summary: %d passed, 0 failed", len(selected))

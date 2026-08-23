@@ -494,8 +494,13 @@ def validate_hdf5_contract(path: Path) -> dict[str, object]:
         block_groups = list(handle["blocks"].values())
         if not block_groups:
             raise ValueError("HDF5 /blocks group is empty")
+        stream_dim = int(handle.attrs["stream_dim"])
+        nvar = int(handle.attrs["nvar"])
+        if stream_dim not in (1, 2, 3) or nvar <= 0:
+            raise ValueError(f"invalid HDF5 dimensions: stream_dim={stream_dim} nvar={nvar}")
         gids: list[int] = []
         logicals: list[tuple[int, int, int]] = []
+        block_bounds: list[tuple[tuple[int, int, int], tuple[float, ...]]] = []
         shape: tuple[int, ...] | None = None
         for group in block_groups:
             missing_block = sorted(required_block - set(group.attrs))
@@ -510,17 +515,49 @@ def validate_hdf5_contract(path: Path) -> dict[str, object]:
                 raise ValueError(
                     f"conserved dataset has incompatible type/shape: {dataset.dtype} {dataset.shape}"
                 )
+            if dataset.shape[0] != nvar:
+                raise ValueError(
+                    f"conserved dataset variable count {dataset.shape[0]} does not match nvar={nvar}"
+                )
             if shape is None:
                 shape = tuple(int(value) for value in dataset.shape)
             elif tuple(dataset.shape) != shape:
                 raise ValueError("conserved datasets have incompatible shapes")
             gids.append(int(group.attrs["gid"]))
-            logicals.append(tuple(int(group.attrs[key]) for key in ("logical_i", "logical_j", "logical_k")))
+            logical = tuple(int(group.attrs[key]) for key in ("logical_i", "logical_j", "logical_k"))
+            if any(value < 0 for value in logical):
+                raise ValueError(f"block logical indices must be nonnegative: {logical}")
+            logicals.append(logical)
+            bounds = tuple(
+                float(group.attrs[key])
+                for key in ("x1min", "x1max", "x2min", "x2max", "x3min", "x3max")
+            )
+            if not all(np.isfinite(value) for value in bounds):
+                raise ValueError(f"block bounds must be finite: {bounds}")
+            if any(bounds[2 * axis] >= bounds[(2 * axis) + 1] for axis in range(3)):
+                raise ValueError(f"block lower bounds must be below upper bounds: {bounds}")
+            block_bounds.append((logical, bounds))
         if sorted(gids) != list(range(len(gids))):
             raise ValueError("block gids are not compact and unique")
         if len(set(logicals)) != len(logicals):
             raise ValueError("block logical indices are not unique")
-        return {"block_count": len(block_groups), "shape": shape, "gids": tuple(sorted(gids))}
+        block_counts = tuple(max(logical[axis] for logical in logicals) + 1 for axis in range(3))
+        expected_logicals = {
+            (i, j, k)
+            for k in range(block_counts[2])
+            for j in range(block_counts[1])
+            for i in range(block_counts[0])
+        }
+        if set(logicals) != expected_logicals:
+            raise ValueError("block logical indices do not form a complete rectangular mesh")
+        return {
+            "block_count": len(block_groups),
+            "block_counts": block_counts,
+            "shape": shape,
+            "gids": tuple(sorted(gids)),
+            "logicals": tuple(sorted(logicals)),
+            "block_bounds": tuple(sorted(block_bounds)),
+        }
 
 
 def stitched_conserved(prefix: Path, output_index: int) -> tuple[np.ndarray, tuple[float, float, float], tuple[float, float, float]]:
@@ -613,4 +650,22 @@ def active_line_density_velocity_pressure(
 
 def max_abs_diff(a: np.ndarray, b: np.ndarray) -> float:
     return float(np.max(np.abs(a - b)))
+
+
+@dataclass(frozen=True)
+class DifferenceReport:
+    max_abs: float
+    location: tuple[int, ...]
+
+
+def max_abs_diff_report(a: np.ndarray, b: np.ndarray) -> DifferenceReport:
+    """Return the maximum absolute difference and its array index."""
+    if a.shape != b.shape:
+        raise ValueError(f"cannot compare arrays with shapes {a.shape} and {b.shape}")
+    if a.size == 0:
+        raise ValueError("cannot compare empty arrays")
+    difference = np.abs(a - b)
+    flat_index = int(np.argmax(difference))
+    location = tuple(int(index) for index in np.unravel_index(flat_index, difference.shape))
+    return DifferenceReport(max_abs=float(difference[location]), location=location)
 ## @endcond

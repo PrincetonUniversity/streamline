@@ -12,6 +12,10 @@ from scripts.utils import streamline
 
 PASSED = False
 FINAL_TIME = 0.03
+LIMITS = {
+    "hllc": {"planarity": 1.0e-10, "density_spread": 1.0e-11, "transverse_velocity": 0.03},
+    "llf": {"planarity": 1.0e-8, "density_spread": 1.0e-8, "transverse_velocity": 0.03},
+}
 LOG = regression_logging.get_logger(__name__)
 
 
@@ -66,11 +70,10 @@ def run() -> None:
             solver, float(pressure.min()), planar_shock_variation,
             transverse_density_spread, transverse_velocity_growth,
         )
-        planar_limit = 1.0e-10 if solver == "hllc" else 1.0e-8
-        spread_limit = 1.0e-11 if solver == "hllc" else 1.0e-8
-        PASSED = PASSED and finite_positive and planar_shock_variation < planar_limit
-        PASSED = PASSED and transverse_density_spread < spread_limit
-        PASSED = PASSED and transverse_velocity_growth < 0.03
+        limits = LIMITS[solver]
+        PASSED = PASSED and finite_positive and planar_shock_variation < limits["planarity"]
+        PASSED = PASSED and transverse_density_spread < limits["density_spread"]
+        PASSED = PASSED and transverse_velocity_growth < limits["transverse_velocity"]
 
 
 def analyze() -> bool:

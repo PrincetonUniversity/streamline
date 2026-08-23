@@ -4,6 +4,7 @@ configure.log
 
 # User-specific configuration files
 settings.mk
+.python-version
 
 # Object and binary directories
 obj/

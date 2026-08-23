@@ -70,4 +70,47 @@ The runner restores the original `settings.mk` after each test and builds into
 artifacts are left untouched.
 
 The visual suite writes final PNG artifacts for the core problem generators under
-`artifacts/vis/`.
+`artifacts/vis/`. Each rendered case also checks that its HDF5 problem metadata
+matches the requested preset and that density is finite. The spherical blast
+additionally requires a final density span of at least `1.0`, which guards
+against an inert pressure region or a visually plausible but uniform image.
+
+In a combined run, visual tests execute after the numerical and structural suites
+and are skipped if an earlier test failed. A standalone `vis` selection remains
+available for plot development, but its artifacts do not replace the numerical
+acceptance checks.
+
+## Numerical thresholds
+
+Thresholds live as named constants beside each analyzer. They are streamline
+baselines rather than values copied from Athena++:
+
+- Linear-wave HLLC and LLF errors must improve by at least 1.8x from 64 to 128
+  zones. The fine-grid density, velocity, and pressure ceilings are
+  `2.0e-5`, `2.0e-5`, and `2.5e-5`; the current macOS/Apple-Clang baseline is
+  approximately `3e-8`, `4e-8`, and `5e-8` with about 4.2x improvement.
+- Sod HLLC and LLF errors must improve by at least 1.05x from 128 to 256 zones,
+  with fine-grid ceilings of `0.04`, `0.05`, and `0.05` for density, velocity,
+  and pressure. Directional 128-zone errors must agree within `5e-5`.
+- Carbuncle checks require finite conserved fields and positive pressure. The
+  HLLC/LLF planarity limits are `1e-10`/`1e-8`, density-spread limits are
+  `1e-11`/`1e-8`, and transverse velocity growth must remain below `0.03`.
+- Serial and one-rank MPI fields must be bitwise identical. Two- and four-rank
+  evolved fields use a full-field maximum absolute tolerance of `1e-11` and
+  must have identical stitched bounds and block metadata.
+
+These limits leave margin above the recorded baseline while remaining tight
+enough to catch loss of convergence, directional asymmetry, or decomposition
+dependence. Recalibrate them only with a documented convergence or
+cross-compiler study.
+
+## Runtime and build-mode policy
+
+The runner logs `runtime test=<id> seconds=<value>` for every attempted test.
+Modules with `EXPENSIVE = True` are labeled in the start log; the visual suite is
+currently the explicitly expensive case and remains part of the default suite.
+
+`STREAM_GPU=1` has compile-only coverage through `pgen/build_modes` and
+`make regression-gpu-build`. GPU execution is not a current CI promise because
+the compiler matrix has no GPU runner. CPU regressions run under GCC, Clang,
+Intel oneAPI, and Apple Clang jobs in `.github/workflows/ci.yml`.
