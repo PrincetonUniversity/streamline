@@ -33,6 +33,7 @@ class PlotCase:
 PLOT_OPTIONS = {
     "sod": ({"mean_over_axes": 0}, None),
     "double_mach": (None, {"aspect": "equal"}),
+    "blast": (None, {"aspect": "equal"}),
 }
 CASES = tuple(
     PlotCase(
