@@ -39,8 +39,9 @@ namespace problem {
         (*primitive)[ArrayIndex(hydro_index::ien)] = static_cast<Real>(1.0);
       }
 
-      if (x >= shock_position &&
-          x < shock_position + (static_cast<Real>(0.5) * block->dx[0]) &&
+      // Coordinates are cell centered, so a full-cell interval is required to
+      // select the first column on the downstream side of the shock.
+      if (x >= shock_position && x < shock_position + block->dx[0] &&
           std::abs(y - y_mid) < y_width) {
         (*primitive)[ArrayIndex(hydro_index::ien)] *= static_cast<Real>(1.01);
       }
