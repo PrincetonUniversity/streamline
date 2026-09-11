@@ -85,10 +85,12 @@ acceptance checks.
 Thresholds live as named constants beside each analyzer. They are streamline
 baselines rather than values copied from Athena++:
 
-- Linear-wave HLLC and LLF errors must improve by at least 1.8x from 64 to 128
-  zones. The fine-grid density, velocity, and pressure ceilings are
-  `2.0e-5`, `2.0e-5`, and `2.5e-5`; the current macOS/Apple-Clang baseline is
-  approximately `3e-8`, `4e-8`, and `5e-8` with about 4.2x improvement.
+- Linear-wave HLLC and LLF errors are measured at 32, 64, 128, and 256 zones.
+  Errors must decrease at every refinement, and the order fitted across all four
+  resolutions must be at least 1.9 for density, velocity, and pressure.
+  Adjacent-pair orders are also logged for diagnosis. The finest-grid ceilings
+  are `2.0e-5`, `2.0e-5`, and `2.5e-5`; the current macOS/Apple-Clang fitted
+  orders range from 1.99 to 2.04.
 - Sod HLLC and LLF errors must improve by at least 1.05x from 128 to 256 zones,
   with fine-grid ceilings of `0.04`, `0.05`, and `0.05` for density, velocity,
   and pressure. Directional 128-zone errors must agree within `5e-5`.

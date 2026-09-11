@@ -15,7 +15,8 @@ FINAL_TIME = 0.1
 AMPLITUDE = 1.0e-4
 GAMMA = 5.0 / 3.0
 SOUND_SPEED = np.sqrt(GAMMA)
-MIN_CONVERGENCE_RATIO = 1.8
+CONVERGENCE_RESOLUTIONS = (32, 64, 128, 256)
+MIN_CONVERGENCE_ORDER = 1.9
 FINE_ERROR_LIMITS = {
     "hllc": (2.0e-5, 2.0e-5, 2.5e-5),
     "llf": (2.0e-5, 2.0e-5, 2.5e-5),
@@ -31,7 +32,7 @@ def prepare() -> None:
     cases = {
         (nx1, solver, axis)
         for solver in ("hllc", "llf")
-        for nx1 in (64, 128)
+        for nx1 in CONVERGENCE_RESOLUTIONS
         for axis in ("x1",)
     }
     cases.update((64, "hllc", axis) for axis in ("x2", "x3"))
@@ -109,20 +110,57 @@ def _run_case(nx1: int, solver: str, axis: str = "x1") -> tuple[float, float, fl
     return density_error, velocity_error, pressure_error
 
 
+def _fitted_orders(errors: dict[int, tuple[float, float, float]]) -> tuple[float, float, float]:
+    log_resolutions = np.log(np.asarray(CONVERGENCE_RESOLUTIONS, dtype=float))
+    return tuple(
+        -float(
+            np.polyfit(
+                log_resolutions,
+                np.log([errors[nx1][index] for nx1 in CONVERGENCE_RESOLUTIONS]),
+                1,
+            )[0]
+        )
+        for index in range(3)
+    )
+
+
 def run() -> None:
     global PASSED
     PASSED = True
     for solver in ("hllc", "llf"):
-        coarse = _run_case(64, solver)
-        fine = _run_case(128, solver)
-        ratios = tuple(coarse[index] / fine[index] for index in range(3))
+        errors = {nx1: _run_case(nx1, solver) for nx1 in CONVERGENCE_RESOLUTIONS}
+        for coarse_nx1, fine_nx1 in zip(
+            CONVERGENCE_RESOLUTIONS, CONVERGENCE_RESOLUTIONS[1:]
+        ):
+            coarse = errors[coarse_nx1]
+            fine = errors[fine_nx1]
+            refinement = fine_nx1 / coarse_nx1
+            orders = tuple(
+                float(np.log(coarse[index] / fine[index]) / np.log(refinement))
+                for index in range(3)
+            )
+            LOG.info(
+                "linear wave solver=%s nx1=%d->%d "
+                "coarse=(rho=%0.3e, vx=%0.3e, p=%0.3e) "
+                "fine=(rho=%0.3e, vx=%0.3e, p=%0.3e) "
+                "orders=(%0.2f, %0.2f, %0.2f)",
+                solver, coarse_nx1, fine_nx1,
+                coarse[0], coarse[1], coarse[2], fine[0], fine[1], fine[2],
+                orders[0], orders[1], orders[2],
+            )
+            PASSED = PASSED and all(fine[index] < coarse[index] for index in range(3))
+        fitted_orders = _fitted_orders(errors)
         LOG.info(
-            "linear wave solver=%s coarse=(rho=%0.3e, vx=%0.3e, p=%0.3e) "
-            "fine=(rho=%0.3e, vx=%0.3e, p=%0.3e) ratios=(%0.2f, %0.2f, %0.2f)",
-            solver, coarse[0], coarse[1], coarse[2], fine[0], fine[1], fine[2],
-            ratios[0], ratios[1], ratios[2],
+            "linear wave solver=%s fitted orders=(rho=%0.2f, vx=%0.2f, p=%0.2f)",
+            solver,
+            fitted_orders[0],
+            fitted_orders[1],
+            fitted_orders[2],
         )
-        PASSED = PASSED and all(ratio > MIN_CONVERGENCE_RATIO for ratio in ratios)
+        PASSED = PASSED and all(
+            order >= MIN_CONVERGENCE_ORDER for order in fitted_orders
+        )
+        fine = errors[CONVERGENCE_RESOLUTIONS[-1]]
         PASSED = PASSED and all(
             error < limit for error, limit in zip(fine, FINE_ERROR_LIMITS[solver])
         )
