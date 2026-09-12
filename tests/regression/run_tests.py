@@ -67,7 +67,9 @@ def select_tests(available: dict[str, str], selections: list[str]) -> list[tuple
     return deduped
 
 
-def run_test(test_id: str, module_name: str, logger: logging.Logger) -> bool:
+def run_test(
+    test_id: str, module_name: str, logger: logging.Logger
+) -> tuple[bool, bool]:
     module = importlib.import_module(module_name)
     expensive = bool(getattr(module, "EXPENSIVE", False))
     logger.info("running %s%s", test_id, " (expensive)" if expensive else "")
@@ -82,11 +84,14 @@ def run_test(test_id: str, module_name: str, logger: logging.Logger) -> bool:
         passed = bool(module.analyze())
     finally:
         logger.info("runtime test=%s seconds=%.3f", test_id, time.perf_counter() - started)
-    if passed:
+    skipped = bool(getattr(module, "SKIPPED", False))
+    if skipped:
+        logger.warning("skipped %s", test_id)
+    elif passed:
         logger.info("passed %s", test_id)
     else:
         logger.error("failed %s", test_id)
-    return passed
+    return passed, skipped
 
 
 def main(argv: list[str]) -> int:
@@ -137,7 +142,10 @@ def main(argv: list[str]) -> int:
             streamline.reset_runtime_dirs()
             test_logger = regression_logging.get_logger(test_id.replace("/", "."))
             try:
-                if not run_test(test_id, module_name, test_logger):
+                passed, was_skipped = run_test(test_id, module_name, test_logger)
+                if was_skipped:
+                    skipped.append(test_id)
+                elif not passed:
                     failures.append(test_id)
             except Exception:
                 failures.append(test_id)
@@ -145,14 +153,19 @@ def main(argv: list[str]) -> int:
             if coverage_accumulator is not None:
                 streamline.collect_coverage_snapshot(coverage_accumulator)
         streamline.restore_settings_text(original_settings)
+        passed_count = len(selected) - len(failures) - len(skipped)
         if failures:
             logger.error(
                 "regression summary: %d failed, %d passed, %d skipped",
-                len(failures), len(selected) - len(failures) - len(skipped), len(skipped),
+                len(failures), passed_count, len(skipped),
             )
             logger.error("failed tests: %s", ", ".join(failures))
         else:
-            logger.info("regression summary: %d passed, 0 failed", len(selected))
+            logger.info(
+                "regression summary: %d passed, 0 failed, %d skipped",
+                passed_count,
+                len(skipped),
+            )
         if coverage_accumulator is not None:
             summary_path, entries = streamline.generate_coverage_report(coverage_accumulator)
             logger.info("coverage report: %s (%d files)", summary_path, len(entries))

@@ -198,9 +198,8 @@ void Mesh::Run() {
   ParallelContext::Barrier();
   const double start_time = ParallelContext::WallTime();
   bool wrote_output_after_advance = false;
-  while ((config_.max_steps < 0) ||
-         ((step_ < config_.max_steps) && (time_ < config_.final_time) &&
-          (dt_ > static_cast<Real>(0.0)))) {
+  while (((config_.max_steps < 0) || (step_ < config_.max_steps)) &&
+         (time_ < config_.final_time)) {
     Advance();
     wrote_output_after_advance = false;
     if (parallel_->is_root()) {

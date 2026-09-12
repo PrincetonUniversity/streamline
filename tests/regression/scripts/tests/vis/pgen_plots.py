@@ -370,11 +370,13 @@ def _render_case(case: PlotCase) -> tuple[Path, bool]:
     with stitch_output(output_prefix, final_index, block_shape=block_shape) as stitched:
         density = np.asarray(stitched.data[0])
         density_span = float(np.ptp(density)) if density.size else 0.0
-        if stitched.problem != case.preset:
+        expected_problem = coverage_manifest.expected_problem_name(case.preset)
+        if stitched.problem != expected_problem:
             LOG.error(
-                "visual output problem mismatch preset=%s problem=%s",
+                "visual output problem mismatch preset=%s problem=%s expected=%s",
                 case.preset,
                 stitched.problem,
+                expected_problem,
             )
             field_passed = False
         if density.size == 0 or not np.all(np.isfinite(density)):

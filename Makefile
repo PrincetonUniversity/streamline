@@ -220,7 +220,7 @@ REGRESSION_ARGS ?=
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression regression-fast regression-gpu-build vis-test pybind pybind-test format-check format-fix \
+.PHONY : all dirs clean test regression regression-fast regression-gpu-build vis-test harness-test pybind pybind-test format-check format-fix \
          tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check
 .NOTPARALLEL: check-all full-test
 
@@ -295,6 +295,9 @@ pybind :
 pybind-test : pybind
 	$(PYBIND_PYTHON) -m unittest discover -s tests/python -p 'test_*.py' -q
 
+harness-test :
+	$(PROJECT_PYTHON) -m unittest discover -s tests/regression -p 'test_*.py' -q
+
 format-check :
 	@if [ -z "$(strip $(CPP_STYLE_CHECK_FILES))" ]; then \
 		echo "No modified or untracked C++ files to format-check (use STYLE_ALL=1 for all files)."; \
@@ -334,6 +337,7 @@ style :
 # Complete quality gate: executable tests, full-tree style, and documentation.
 check-all :
 	env -u MAKEFLAGS -u MFLAGS -u MAKELEVEL $(PROJECT_PYTHON) tests/regression/run_tests.py
+	$(MAKE) harness-test
 	$(MAKE) test
 	$(MAKE) pybind-test
 	$(MAKE) style STYLE_ALL=1

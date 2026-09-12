@@ -132,6 +132,7 @@ def main() -> int:
             command=[python, "tests/regression/run_tests.py"],
             env_updates=clear_make_env,
         ),
+        Step(name="harness-test", command=[make, "harness-test"]),
         Step(name="self-test", command=[make, "test"]),
         Step(name="pybind-test", command=[make, "pybind-test"]),
     ]

@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 
 import h5py
@@ -14,6 +15,7 @@ from scripts.utils import streamline
 
 PASSED = False
 SKIPPED = False
+REQUIRE_MPI = os.environ.get("STREAMLINE_REQUIRE_MPI", "0") == "1"
 RANK_COUNTS = (1, 2, 4)
 FULL_FIELD_TOLERANCE = 1.0e-11
 STAGES = (
@@ -70,6 +72,14 @@ def run() -> None:
             except subprocess.CalledProcessError as error:
                 output = error.output or ""
                 if "bind() failed" in output or "Operation not permitted" in output:
+                    if REQUIRE_MPI:
+                        LOG.error(
+                            "MPI ranks=%d stage=%s is required but transport failed",
+                            ranks,
+                            stage,
+                        )
+                        PASSED = False
+                        return
                     SKIPPED = True
                     LOG.warning(
                         "MPI ranks=%d stage=%s skipped: local MPI transport cannot open sockets",
@@ -120,5 +130,5 @@ def run() -> None:
 
 
 def analyze() -> bool:
-    return PASSED or SKIPPED
+    return PASSED or (SKIPPED and not REQUIRE_MPI)
 ## @endcond

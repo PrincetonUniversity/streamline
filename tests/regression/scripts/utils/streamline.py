@@ -639,13 +639,26 @@ def active_line_density_velocity_pressure(
         if index != axis:
             selectors[2 - index] = size // 2
     selectors[2 - axis] = slice(None)
-    density = conserved[(0, *selectors)]
-    momentum = conserved[(1 + axis, *selectors)]
-    total_energy = conserved[(-1, *selectors)]
-    velocity = momentum / density
-    gamma = 5.0 / 3.0
-    pressure = np.maximum((total_energy - 0.5 * density * velocity * velocity) * (gamma - 1.0), 0.0)
+    selected = conserved[(slice(None), *selectors)]
+    density, velocities, pressure = primitive_fields(selected)
+    velocity = velocities[axis]
     return density, velocity, pressure
+
+
+def primitive_fields(
+    conserved: np.ndarray, gamma: float = 5.0 / 3.0
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Convert a conserved field array into density, velocities, and pressure."""
+    if conserved.ndim < 1 or conserved.shape[0] < 3:
+        raise ValueError("conserved fields must have a leading variable dimension")
+    density = np.asarray(conserved[0], dtype=float)
+    if np.any(density <= 0.0) or not np.all(np.isfinite(density)):
+        raise ValueError("density must be finite and positive")
+    momenta = np.asarray(conserved[1:-1], dtype=float)
+    velocities = momenta / density
+    kinetic = 0.5 * density * np.sum(velocities * velocities, axis=0)
+    pressure = (np.asarray(conserved[-1], dtype=float) - kinetic) * (gamma - 1.0)
+    return density, velocities, pressure
 
 
 def max_abs_diff(a: np.ndarray, b: np.ndarray) -> float:

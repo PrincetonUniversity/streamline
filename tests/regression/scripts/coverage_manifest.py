@@ -29,11 +29,17 @@ PROBLEM_COVERAGE: tuple[ProblemCoverage, ...] = (
     ProblemCoverage("blast_wave.cpp", ("blast_wave",), True, True, True),
     ProblemCoverage("carbuncle.cpp", ("carbuncle",), True, True, True),
     ProblemCoverage("double_mach.cpp", ("double_mach",), True, True, True),
-    ProblemCoverage("kelvin_helmholtz.cpp", ("kelvin_helmholtz",), True, True, True),
+    ProblemCoverage(
+        "kelvin_helmholtz.cpp",
+        ("kelvin_helmholtz", "kh-shear", "kh-slip"),
+        True,
+        True,
+        True,
+    ),
     ProblemCoverage("linear_wave.cpp", ("linear_wave",), True, True, True),
     ProblemCoverage("sedov.cpp", ("sedov_octant", "sedov_full"), True, True, False),
     ProblemCoverage("sod.cpp", ("sod",), True, True, True),
-    ProblemCoverage("uniform.cpp", ("uniform",), True, False, False),
+    ProblemCoverage("uniform.cpp", ("uniform",), True, True, False),
 )
 
 
@@ -55,11 +61,18 @@ def preset_inventory() -> set[str]:
 
 def visual_presets() -> tuple[str, ...]:
     return tuple(
-        preset
+        entry.presets[0]
         for entry in PROBLEM_COVERAGE
         if entry.visual
-        for preset in entry.presets
     )
+
+
+def expected_problem_name(preset: str) -> str:
+    """Return the runtime problem identifier expected for an input preset."""
+    for entry in PROBLEM_COVERAGE:
+        if preset in entry.presets:
+            return Path(entry.source).stem
+    raise KeyError(f"unregistered input preset: {preset}")
 
 
 def audit(repo_root: Path) -> list[str]:
@@ -80,8 +93,13 @@ def audit(repo_root: Path) -> list[str]:
         path.stem for path in (repo_root / "inputs").glob("*.mk")
     }
     missing_presets = sorted(preset_inventory() - preset_files)
+    unregistered_presets = sorted(preset_files - preset_inventory())
     if missing_presets:
         errors.append(f"manifest presets without input files: {', '.join(missing_presets)}")
+    if unregistered_presets:
+        errors.append(
+            f"input presets missing from manifest: {', '.join(unregistered_presets)}"
+        )
     return errors
 
 ## @endcond

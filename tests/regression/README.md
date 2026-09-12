@@ -23,6 +23,7 @@ python tests/regression/run_tests.py --coverage hydro/sod
 python tests/regression/run_tests.py --log-level stream mpi/linwave
 make regression
 make regression REGRESSION_ARGS=--coverage
+make harness-test
 make vis-test
 ```
 
@@ -62,8 +63,11 @@ Each test module must define:
 The coverage manifest classifies each problem generator as compile/self-test,
 evolved numerical, and visual coverage. The `pgen/coverage_manifest` test
 compares it with the actual `src/pgen/*.cpp` inventory and input presets, so a
-new generator cannot be silently omitted. Visual artifacts supplement the
-numerical analyzers; they are not substitutes for them.
+new generator or preset cannot be silently omitted. The `pgen/presets` test
+independently builds every registered preset, evolves its saved executable for
+exactly 10 steps, and verifies the completed step, runtime problem identifier,
+HDF5 contract, finite state, and positive density. Visual artifacts supplement
+the numerical analyzers; they are not substitutes for them.
 
 The runner restores the original `settings.mk` after each test and builds into
 `tests/regression/bin/` and `tests/regression/obj/` so the main workspace build
@@ -97,6 +101,21 @@ baselines rather than values copied from Athena++:
 - Carbuncle checks require finite conserved fields and positive pressure. The
   HLLC/LLF planarity limits are `1e-10`/`1e-8`, density-spread limits are
   `1e-11`/`1e-8`, and transverse velocity growth must remain below `0.03`.
+- The spherical blast conserves mass and energy, remains symmetric to `1e-10`,
+  and tracks the 2D Sedov-Taylor radius law, `R proportional to t^(1/2)`, to 8%.
+  Its 64- and 128-zone shock radii must agree within `0.02` domain lengths.
+- The Woodward-Colella interacting blast conserves mass and energy and compares
+  a 256-zone result with a volume-averaged 512-zone reference. Relative L1
+  limits are `0.10`, `0.15`, and `0.08` for density, momentum, and energy, and
+  the density-peak positions must agree within `0.03` domain lengths.
+- Kelvin-Helmholtz HLLC and LLF runs require at least 3x transverse kinetic
+  energy growth, a mixed-cell fraction of at least `0.02`, positive density and
+  pressure, and conserved-mean drift no larger than `2e-10`.
+- Uniform HLLC and LLF states are evolved for two domain sound-crossing times at
+  both zero velocity and `1e-3` times the sound speed. State and conserved-sum
+  drift must remain below `2e-13`.
+- Row-major, Morton, and Hilbert block indexing are checked in 2D and 3D against
+  independent exact coordinate-to-gid tables, in addition to the C++ self-test.
 - Serial and one-rank MPI fields must be bitwise identical. Two- and four-rank
   evolved fields use a full-field maximum absolute tolerance of `1e-11` and
   must have identical stitched bounds and block metadata.
@@ -105,6 +124,11 @@ These limits leave margin above the recorded baseline while remaining tight
 enough to catch loss of convergence, directional asymmetry, or decomposition
 dependence. Recalibrate them only with a documented convergence or
 cross-compiler study.
+
+`make harness-test` exercises runner selection and lifecycle behavior, manifest
+alias/audit behavior, settings overlays, primitive conversion, and representative
+valid and corrupt HDF5 contracts. The `pgen/cli` regression separately checks a
+valid invocation plus unknown, missing, malformed, and invalid-boundary options.
 
 ## Runtime and build-mode policy
 
@@ -116,3 +140,8 @@ currently the explicitly expensive case and remains part of the default suite.
 `make regression-gpu-build`. GPU execution is not a current CI promise because
 the compiler matrix has no GPU runner. CPU regressions run under GCC, Clang,
 Intel oneAPI, and Apple Clang jobs in `.github/workflows/ci.yml`.
+
+The MPI regression may report a skip on restricted local hosts that prohibit
+the launcher from opening transport sockets. CI sets `STREAMLINE_REQUIRE_MPI=1`
+for the Ubuntu GCC job, converting that same condition into a failure so MPI
+coverage cannot silently disappear from every job.

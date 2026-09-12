@@ -214,4 +214,7 @@ jobs:
         env:
           COMPILER_CHOICE: ${{ matrix.compiler_choice }}
           OMPI_CXX: ${{ matrix.ompi_cxx }}
+          # One Linux job must execute MPI rather than converting a launcher
+          # failure into a locally useful skip.
+          STREAMLINE_REQUIRE_MPI: ${{ matrix.os == 'ubuntu-latest' && matrix.compiler_choice == 'g++' && '1' || '0' }}
         run: make regression PYTHON="uv run python"
