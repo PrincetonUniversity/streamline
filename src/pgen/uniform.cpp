@@ -27,7 +27,7 @@
  * @brief Initial x3 velocity used by the uniform-flow problem.
  */
 #ifndef UNIFORM_V3
-#define UNIFORM_V3 -0.02
+#define UNIFORM_V3 (-0.02)
 #endif
 
 namespace problem {
