@@ -218,3 +218,38 @@ jobs:
           # failure into a locally useful skip.
           STREAMLINE_REQUIRE_MPI: ${{ matrix.os == 'ubuntu-latest' && matrix.compiler_choice == 'g++' && '1' || '0' }}
         run: make regression PYTHON="uv run python"
+
+  performance:
+    name: Performance (Ubuntu, GCC)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            openmpi-bin \
+            libopenmpi-dev \
+            libhdf5-openmpi-dev
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Run performance benchmarks
+        env:
+          COMPILER_CHOICE: g++
+          OMPI_CXX: g++
+        run: make performance PYTHON="uv run python"

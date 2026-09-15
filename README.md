@@ -157,6 +157,16 @@ python tests/regression/run_tests.py --log-level stream hydro/linear_wave
 make regression REGRESSION_ARGS=--coverage
 ```
 
+Run the host-dependent performance benchmark separately:
+
+```bash
+make performance
+```
+
+This runs the `128^3` three-dimensional Kelvin–Helmholtz benchmark and a
+one-dimensional `128`-zone linear-wave benchmark, both for two sound-crossing
+times, and reports zone-cycles per second.
+
 The regression runner accepts optional suite names or `suite/test` selectors plus
 `--coverage` and `--log-level`:
 

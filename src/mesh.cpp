@@ -232,7 +232,7 @@ void Mesh::Run() {
     const double zone_cycles_per_second = zone_cycles / elapsed;
     const double zone_cycles_per_second_per_rank =
         zone_cycles_per_second / static_cast<double>(parallel_->size());
-    std::cout << "zone-cycles/s: " << zone_cycles_per_second
+    std::cout << "elapsed-s: " << elapsed << ", zone-cycles/s: " << zone_cycles_per_second
               << ", zone-cycles/s/rank: " << zone_cycles_per_second_per_rank << '\n';
   }
 }
