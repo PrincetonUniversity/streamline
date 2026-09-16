@@ -2,7 +2,6 @@
 
 # External tools/executables
 
-
 PYTHON ?= python3
 CLANG_FORMAT ?= clang-format
 CLANG_TIDY ?= clang-tidy
@@ -25,7 +24,9 @@ XHOST ?= xhost
 
 # Setup file
 
-SETUP ?= settings.mk
+# Prefer the ignored local settings file when present; otherwise use the public
+# Sod preset so a fresh checkout has a working default configuration.
+SETUP ?= $(if $(wildcard settings.mk),settings.mk,inputs/sod.mk)
 ifeq ($(SETUP),settings.mk)
 SETUP_FILE := settings.mk
 else ifneq ($(wildcard $(SETUP)),)

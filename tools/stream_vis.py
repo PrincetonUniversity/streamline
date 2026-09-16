@@ -14,7 +14,9 @@ from typing import Any
 
 
 VARIABLE_NAMES = ("density", "mom1", "mom2", "mom3", "energy")
-DEFAULT_SETTINGS = Path(__file__).resolve().parents[1] / "settings.mk"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+LOCAL_SETTINGS = REPO_ROOT / "settings.mk"
+DEFAULT_SETTINGS = LOCAL_SETTINGS if LOCAL_SETTINGS.exists() else REPO_ROOT / "inputs" / "sod.mk"
 
 
 def _problem_title(problem: str) -> str:

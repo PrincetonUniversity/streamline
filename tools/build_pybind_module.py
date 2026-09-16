@@ -20,6 +20,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PATH = REPO_ROOT / "settings.mk"
+DEFAULT_SETTINGS_PATH = REPO_ROOT / "inputs" / "sod.mk"
 BINDINGS_SOURCE = REPO_ROOT / "python_bindings" / "streamline_hydro_pybind.cpp"
 HYDRO_SOURCE = REPO_ROOT / "src" / "hydro.cpp"
 FLUX_SOURCE_DIR = REPO_ROOT / "src" / "flux"
@@ -50,7 +51,8 @@ def python_library_flag(library_name: str) -> str | None:
 def read_settings() -> dict[str, str]:
     settings: dict[str, str] = {}
     pattern = re.compile(r"^([A-Z0-9_]+)\s*=\s*(.+)$")
-    for line in SETTINGS_PATH.read_text(encoding="utf-8").splitlines():
+    settings_path = SETTINGS_PATH if SETTINGS_PATH.exists() else DEFAULT_SETTINGS_PATH
+    for line in settings_path.read_text(encoding="utf-8").splitlines():
         stripped = line.strip()
         if not stripped or stripped.startswith("#"):
             continue

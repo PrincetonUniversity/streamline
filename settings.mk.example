@@ -1,3 +1,5 @@
+# Copy this file to settings.mk to create a local build configuration.
+
 # Settings for streamline parameters
 
 PROBLEM_FILE = sod.cpp

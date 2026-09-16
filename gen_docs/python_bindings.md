@@ -45,9 +45,9 @@ python tools/build_pybind_module.py
 
 The compiled extension is written to `build/pybind11/`.
 
-The build script reads `settings.mk` and applies the active compile-time configuration
-for `STREAM_DIM`, `FLUX_SOLVER`, and block/grid sizes so the Python module matches the
-current local solver setup.
+The build script reads the local `settings.mk` when present and otherwise uses the
+public `inputs/sod.mk` configuration for `STREAM_DIM`, `FLUX_SOLVER`, and block/grid
+sizes so the Python module matches the active solver setup.
 
 ## Test
 

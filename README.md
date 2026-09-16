@@ -67,7 +67,11 @@ Python tooling dependencies are listed in [pyproject.toml](pyproject.toml).
 
 ## Build
 
-The build is driven by `Makefile` plus a selected settings file. By default, `make` reads `settings.mk`. You can also point `SETUP` at one of the presets in `inputs/`.
+The build is driven by `Makefile` plus a selected settings file. If a local
+`settings.mk` exists, `make` uses it; otherwise it defaults to the public Sod
+preset. You can create a local configuration from
+[`settings.mk.example`](settings.mk.example), or point `SETUP` at one of the
+presets in `inputs/`.
 
 Build with the default configuration:
 
@@ -80,6 +84,12 @@ Build with a preset:
 ```bash
 make SETUP=inputs/sod.mk
 make SETUP=linear_wave
+```
+
+Create a local settings file when you want to customize the default build:
+
+```bash
+cp settings.mk.example settings.mk
 ```
 
 Key compile-time settings come from the selected `.mk` file:
