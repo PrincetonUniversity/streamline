@@ -22,10 +22,16 @@ python tests/regression/run_tests.py pgen/presets
 python tests/regression/run_tests.py --coverage hydro/sod
 python tests/regression/run_tests.py --log-level stream mpi/linwave
 make regression
+make regression-metadata
 make regression REGRESSION_ARGS=--coverage
 make harness-test
 make vis-test
 ```
+
+`make regression-metadata` runs the fast metadata-only guardrail. It audits
+problem-generator registration, input-preset coverage, and visual-preset
+coverage without compiling, running, or rendering a simulation. The older
+`make regression-fast` name remains as an alias.
 
 Runner usage:
 
@@ -53,6 +59,9 @@ coverage flags. The flag applies only to the regression-only build under
 `artifacts/coverage/regression/summary.md`, accumulates line coverage across all
 selected regression tests in that run, and `make regression` can forward it with
 `REGRESSION_ARGS=--coverage`.
+
+The CI regression matrix runs the complete suite with `--coverage` and uploads
+one coverage report artifact per compiler and operating system.
 
 Each test module must define:
 

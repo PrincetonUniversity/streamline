@@ -221,7 +221,7 @@ REGRESSION_ARGS ?=
 
 # Generally useful targets
 
-.PHONY : all dirs clean test regression performance regression-fast regression-gpu-build vis-test harness-test pybind pybind-test format-check format-fix \
+.PHONY : all dirs clean test regression performance regression-fast regression-metadata regression-gpu-build vis-test harness-test pybind pybind-test format-check format-fix \
          tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check
 .NOTPARALLEL: check-all full-test
 
@@ -285,8 +285,10 @@ performance :
 	$(PROJECT_PYTHON) tests/performance/kh_3d.py
 	$(PROJECT_PYTHON) tests/performance/linear_wave_1d.py
 
-regression-fast :
+regression-metadata :
 	$(PROJECT_PYTHON) tests/regression/run_tests.py --log-level info pgen/coverage_manifest
+
+regression-fast : regression-metadata
 
 regression-gpu-build :
 	$(PROJECT_PYTHON) tests/regression/run_tests.py --log-level info pgen/build_modes
