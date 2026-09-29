@@ -19,6 +19,7 @@ if str(REGRESSION_ROOT) not in sys.path:
 
 from scripts.utils import regression_logging  # noqa: E402
 from scripts.utils import streamline  # noqa: E402
+from metrics import write_metrics  # noqa: E402
 
 
 GRID_SIZE = 128
@@ -28,7 +29,7 @@ DOMAIN_LENGTH = 1.0
 SOUND_CROSSINGS = 2.0
 SOUND_SPEED = math.sqrt(GAMMA)
 FINAL_TIME = SOUND_CROSSINGS * DOMAIN_LENGTH / SOUND_SPEED
-MIN_ZONE_CYCLES_PER_CORE = 1.0e6
+MIN_ZONE_CYCLES_PER_RANK = 1.0e6
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
 PERFORMANCE_PATTERN = re.compile(
     rf"elapsed-s:\s*(?P<elapsed>{NUMBER}),\s*"
@@ -118,13 +119,25 @@ def main() -> int:
             FINAL_TIME,
         )
         return 1
-    if zone_cycles_per_rank <= MIN_ZONE_CYCLES_PER_CORE:
+    if zone_cycles_per_rank <= MIN_ZONE_CYCLES_PER_RANK:
         LOG.error(
-            "linear-wave benchmark reached only %0.6e zone-cycles/s/core; expected > %0.6e",
+            "linear-wave benchmark reached only %0.6e zone-cycles/s/rank; expected > %0.6e",
             zone_cycles_per_rank,
-            MIN_ZONE_CYCLES_PER_CORE,
+            MIN_ZONE_CYCLES_PER_RANK,
         )
         return 1
+    write_metrics(
+        "linear_wave_1d",
+        grid=[GRID_SIZE, 1, 1],
+        block=[BLOCK_SIZE, 1, 1],
+        sound_crossings=SOUND_CROSSINGS,
+        final_time=FINAL_TIME,
+        steps=completed_step,
+        elapsed_s=elapsed,
+        zone_cycles_per_s=zone_cycles,
+        zone_cycles_per_s_per_rank=zone_cycles_per_rank,
+        mpi_ranks=1,
+    )
     return 0
 
 

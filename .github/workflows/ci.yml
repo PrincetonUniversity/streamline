@@ -232,6 +232,11 @@ jobs:
     name: Performance (Ubuntu, GCC)
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
+    concurrency:
+      group: performance-history
+      cancel-in-progress: false
 
     steps:
       - name: Checkout code
@@ -262,3 +267,35 @@ jobs:
           COMPILER_CHOICE: g++
           OMPI_CXX: g++
         run: make performance PYTHON="uv run python"
+
+      - name: Check out performance history
+        if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'dev')
+        id: performance-history-checkout
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: performance-history
+          path: performance-history
+          fetch-depth: 1
+
+      - name: Archive performance metrics
+        if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'dev')
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMPILER_CHOICE: g++
+        run: |
+          if [ ! -d performance-history/.git ]; then
+            rm -rf performance-history
+            mkdir performance-history
+            git -C performance-history init
+            git -C performance-history switch --orphan performance-history
+            git -C performance-history remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+          uv run python tools/archive_performance.py \
+            --metrics-dir artifacts/performance \
+            --archive-dir performance-history/history
+          git -C performance-history config user.name "github-actions[bot]"
+          git -C performance-history config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C performance-history add history
+          git -C performance-history commit -m "Archive performance metrics for ${GITHUB_REF_NAME}"
+          git -C performance-history push origin HEAD:performance-history
