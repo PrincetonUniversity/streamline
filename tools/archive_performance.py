@@ -25,7 +25,7 @@ def parse_args() -> argparse.Namespace:
 #  @return Zero after the metrics have been archived.
 def main() -> int:
     args = parse_args()
-    metric_paths = sorted(args.metrics_dir.glob("*.json"))
+    metric_paths = sorted(args.metrics_dir.glob("**/*.json"))
     if not metric_paths:
         raise SystemExit(f"no performance metrics found in {args.metrics_dir}")
 
@@ -43,10 +43,20 @@ def main() -> int:
     args.archive_dir.mkdir(parents=True, exist_ok=True)
     history_path = args.archive_dir / f"{branch}.jsonl"
     with history_path.open("a", encoding="utf-8") as history:
+        archived = 0
         for metric_path in metric_paths:
             metric = json.loads(metric_path.read_text(encoding="utf-8"))
-            history.write(json.dumps({**context, **metric}, sort_keys=True) + "\n")
-    print(f"archived {len(metric_paths)} performance metrics to {history_path}")
+            if "benchmark" not in metric:
+                continue
+            metadata_path = metric_path.parent / "metadata.json"
+            metadata = {}
+            if metadata_path.is_file():
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+            history.write(json.dumps({**context, **metadata, **metric}, sort_keys=True) + "\n")
+            archived += 1
+    if not archived:
+        raise SystemExit(f"no benchmark metrics found in {args.metrics_dir}")
+    print(f"archived {archived} performance metrics to {history_path}")
     return 0
 
 

@@ -148,6 +148,8 @@ jobs:
   regression:
     name: Regression (${{ matrix.os }}, ${{ matrix.compiler_choice }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -228,6 +230,93 @@ jobs:
           if-no-files-found: ignore
           retention-days: 30
 
+      - name: Run 1D performance benchmark
+        env:
+          COMPILER_CHOICE: ${{ matrix.compiler_choice }}
+          OMPI_CXX: ${{ matrix.ompi_cxx }}
+        run: uv run python tests/performance/linear_wave_1d.py
+
+      - name: Capture regression performance host info
+        env:
+          COMPILER_CHOICE: ${{ matrix.compiler_choice }}
+          OMPI_CXX: ${{ matrix.ompi_cxx }}
+          HOST_INFO_PATH: artifacts/regression-performance/metadata.json
+        run: uv run python tools/collect_host_info.py
+
+      - name: Stage regression performance metrics
+        run: |
+          mkdir -p artifacts/regression-performance
+          cp artifacts/performance/linear_wave_1d.json artifacts/regression-performance/
+
+      - name: Upload regression performance
+        uses: actions/upload-artifact@v4
+        with:
+          name: regression-performance-${{ matrix.os }}-${{ matrix.compiler_choice }}
+          path: artifacts/regression-performance
+          if-no-files-found: error
+          retention-days: 30
+
+  archive-regression-performance:
+    name: Archive regression 1D performance
+    if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'dev')
+    needs: regression
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: performance-history
+      cancel-in-progress: false
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@08807647e7069bb48b6ef5acd8ec9567f424441b # v8.1.0
+
+      - name: Sync Python dependencies
+        run: uv sync --frozen --group dev
+
+      - name: Download regression performance artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: regression-performance-*
+          path: artifacts/regression-performance
+          merge-multiple: false
+
+      - name: Check out performance history
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: performance-history
+          path: performance-history
+          fetch-depth: 1
+
+      - name: Archive regression performance metrics
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ ! -d performance-history/.git ]; then
+            rm -rf performance-history
+            mkdir performance-history
+            git -C performance-history init
+            git -C performance-history switch --orphan performance-history
+            git -C performance-history remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+          uv run python tools/archive_performance.py \
+            --metrics-dir artifacts/regression-performance \
+            --archive-dir performance-history/history
+          git -C performance-history config user.name "github-actions[bot]"
+          git -C performance-history config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C performance-history add history
+          git -C performance-history commit -m "Archive regression 1D performance for ${GITHUB_REF_NAME}"
+          git -C performance-history push origin HEAD:performance-history
+
   performance:
     name: Performance (Ubuntu, GCC)
     runs-on: ubuntu-latest
@@ -266,7 +355,13 @@ jobs:
         env:
           COMPILER_CHOICE: g++
           OMPI_CXX: g++
-        run: make performance PYTHON="uv run python"
+        run: uv run python tests/performance/kh_3d.py
+
+      - name: Capture performance host info
+        env:
+          COMPILER_CHOICE: g++
+          OMPI_CXX: g++
+        run: uv run python tools/collect_host_info.py
 
       - name: Check out performance history
         if: github.event_name == 'push' && (github.ref_name == 'main' || github.ref_name == 'dev')

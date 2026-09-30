@@ -21,6 +21,13 @@ zone-cycles per second per MPI rank. Both currently run with one MPI rank, so
 that per-rank value is used as the one-computing-unit proxy and must be
 strictly greater than `1.0e6 zone-cycles/s/rank`.
 
+The dedicated performance job archives the three-dimensional workload. The
+one-dimensional workload also runs in every compiler/OS entry of the CI
+regression matrix, so its history can be compared across compilers and
+architectures. Matrix records include the compiler version, runner
+architecture, and CPU information (`lscpu` on Linux or a platform CPU query
+on macOS).
+
 On pushes to `main` and `dev`, CI appends the structured results to the durable
 `performance-history` branch, in `history/main.jsonl` or `history/dev.jsonl`.
 Pull-request runs still execute the benchmarks but do not archive results.
