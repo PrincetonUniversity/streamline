@@ -124,12 +124,16 @@ def summarize(results: list[StepResult]) -> int:
 #  @return Process exit code for the aggregated run.
 def main() -> int:
     make = os.environ.get("MAKE", "make")
-    python = sys.executable
     clear_make_env = {"MAKEFLAGS": None, "MFLAGS": None, "MAKELEVEL": None}
     steps = [
         Step(
             name="regression",
-            command=[python, "tests/regression/run_tests.py"],
+            # Use the Makefile target so regression runs through the project's
+            # configured Python environment (uv when available), just like
+            # `make regression` and CI.  Calling sys.executable directly can
+            # select a host interpreter without NumPy or the other project
+            # dependencies.
+            command=[make, "regression"],
             env_updates=clear_make_env,
         ),
         Step(name="harness-test", command=[make, "harness-test"]),
