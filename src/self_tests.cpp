@@ -9,6 +9,7 @@
 #include <cmath>
 #include <cstddef>
 #include <iostream>
+#include <stdexcept>
 #include <vector>
 
 #include "boundary.hpp"
@@ -237,6 +238,77 @@ namespace {
     return true;
   }
 
+  bool CheckMeshValidation(const ParallelContext& parallel) {
+    bool passed = true;
+
+    SimulationConfig invalid_x1;
+    invalid_x1.nx1 = block::nx1 + 1;
+    invalid_x1.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
+    invalid_x1.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+    bool caught_invalid_x1 = false;
+    try {
+      Mesh mesh(invalid_x1, &parallel);
+      (void)mesh;
+    } catch (const std::runtime_error&) {
+      caught_invalid_x1 = true;
+    }
+    passed = passed && caught_invalid_x1;
+
+    if constexpr (sim::ndim >= 2) {
+      SimulationConfig invalid_x2;
+      invalid_x2.nx1 = block::nx1;
+      invalid_x2.nx2 = block::nx2 + 1;
+      invalid_x2.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+      bool caught_invalid_x2 = false;
+      try {
+        Mesh mesh(invalid_x2, &parallel);
+        (void)mesh;
+      } catch (const std::runtime_error&) {
+        caught_invalid_x2 = true;
+      }
+      passed = passed && caught_invalid_x2;
+    }
+
+    if constexpr (sim::ndim >= 3) {
+      SimulationConfig invalid_x3;
+      invalid_x3.nx1 = block::nx1;
+      invalid_x3.nx2 = block::nx2;
+      invalid_x3.nx3 = block::nx3 + 1;
+      bool caught_invalid_x3 = false;
+      try {
+        Mesh mesh(invalid_x3, &parallel);
+        (void)mesh;
+      } catch (const std::runtime_error&) {
+        caught_invalid_x3 = true;
+      }
+      passed = passed && caught_invalid_x3;
+    }
+
+    SimulationConfig valid;
+    valid.nx1 = block::nx1;
+    valid.nx2 = (sim::ndim >= 2) ? block::nx2 : 1;
+    valid.nx3 = (sim::ndim >= 3) ? block::nx3 : 1;
+    valid.max_steps = 0;
+    valid.output_interval = 0;
+    Mesh mesh(valid, &parallel);
+    for (const MeshBlock& block : mesh.local_blocks()) {
+      std::size_t local_index = 0;
+      passed = passed && mesh.LookupLocalBlock(block.gid, &local_index);
+      passed = passed && mesh.local_blocks().at(local_index).gid == block.gid;
+    }
+    std::size_t missing_index = 0;
+    passed = passed && !mesh.LookupLocalBlock(-1, &missing_index);
+
+    bool caught_invalid_view = false;
+    try {
+      (void)mesh.GetStateView(mesh.local_blocks().size());
+    } catch (const std::out_of_range&) {
+      caught_invalid_view = true;
+    }
+    passed = passed && caught_invalid_view;
+    return passed;
+  }
+
 }  // namespace
 
 bool RunSelfTests(const ParallelContext& parallel) {
@@ -280,11 +352,13 @@ bool RunSelfTests(const ParallelContext& parallel) {
 
   const bool boundaries_passed = CheckPhysicalBoundaries(parallel);
   const bool indexing_passed = CheckBlockIndexing(parallel);
+  const bool mesh_validation_passed = CheckMeshValidation(parallel);
   if (parallel.is_root() && (!boundaries_passed || !indexing_passed)) {
     std::cerr << "self-test detail: boundaries=" << boundaries_passed
-              << " indexing=" << indexing_passed << '\n';
+              << " indexing=" << indexing_passed
+              << " mesh_validation=" << mesh_validation_passed << '\n';
   }
-  passed = passed && boundaries_passed && indexing_passed;
+  passed = passed && boundaries_passed && indexing_passed && mesh_validation_passed;
 
   if (parallel.is_root()) {
     std::cout << (passed ? "self-test: PASS" : "self-test: FAIL") << '\n';
