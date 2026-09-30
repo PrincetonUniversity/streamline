@@ -1,5 +1,8 @@
 """Append performance benchmark results to a durable history directory."""
 
+## @file
+## Append performance benchmark results to a durable history directory.
+
 from __future__ import annotations
 
 import argparse
@@ -9,6 +12,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 
+## Parse command-line arguments for the performance-history archiver.
+#  @return Parsed metrics and archive directory arguments.
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--metrics-dir", type=Path, required=True)
@@ -16,6 +21,8 @@ def parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+## Append all metric JSON files to the branch-specific performance history.
+#  @return Zero after the metrics have been archived.
 def main() -> int:
     args = parse_args()
     metric_paths = sorted(args.metrics_dir.glob("*.json"))
