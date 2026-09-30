@@ -10,8 +10,8 @@ make performance
 ```
 
 The Kelvin–Helmholtz benchmark builds a `128^3` periodic problem with `32^3`
-blocks and evolves it for two unit-domain sound-crossing times. It requires a
-measured solver runtime of at least 60 seconds. The linear-wave benchmark uses
+blocks and evolves it for one unit-domain sound-crossing time. It requires a
+measured solver runtime of at least 30 seconds. The linear-wave benchmark uses
 the standard one-dimensional `128`-zone, `x1`-propagating case for two sound
 crossings; it is intentionally a short baseline rather than a one-minute
 workload.
