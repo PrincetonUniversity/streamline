@@ -1028,6 +1028,7 @@ WARN_LOGFILE           = artifacts/docs/doxygen-warnings.log
 # Note: If this tag is empty the current directory is searched.
 
 INPUT                  = gen_docs/index.md \
+                         artifacts/docs/performance.dox \
                          gen_docs/getting_started.dox \
                          gen_docs/python_bindings.md \
                          gen_docs/problem_generators.dox \

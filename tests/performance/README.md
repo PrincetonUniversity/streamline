@@ -33,5 +33,12 @@ On pushes to `main` and `dev`, CI appends the structured results to the durable
 `performance-history` branch, in `history/main.jsonl` or `history/dev.jsonl`.
 Pull-request runs still execute the benchmarks but do not archive results.
 
+The published table can be scoped without changing code. Set the GitHub
+repository variables `PERFORMANCE_EARLIEST_COMMIT` to an inclusive full or
+abbreviated SHA and `PERFORMANCE_COMMIT_BLACKLIST` to a space- or
+comma-separated list of SHAs to exclude. The same filters are available
+locally with `make performance-docs PERFORMANCE_EARLIEST_COMMIT=<sha>` and
+`PERFORMANCE_COMMIT_BLACKLIST="<sha1> <sha2>"`.
+
 The sound speed is the initial ambient-density (`rho = 1`) value,
 `sqrt(gamma * pressure / rho)`, with `gamma = 5/3` and `pressure = 2.5`.

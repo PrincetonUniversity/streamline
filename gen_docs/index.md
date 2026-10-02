@@ -19,6 +19,7 @@ together in one place.
 | Build and run a first simulation | [Getting started](getting_started.html) |
 | Understand the initial-condition examples | [Problem generators](problem_generators.html) |
 | Build and test the Python extension | [Python bindings](python__bindings_8md.html) |
+| Compare archived CI performance | [Performance results](performance.html) |
 | Find a type, function, or subsystem | [Namespaces](namespaces.html), [Classes](annotated.html), or [Files](files.html) |
 
 ## What is covered

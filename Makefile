@@ -20,6 +20,10 @@ DOXYFILE ?= gen_docs/Doxyfile
 DOXY_WARN_LOG ?= artifacts/docs/doxygen-warnings.log
 VIS_ARTIFACT_DIR ?= artifacts/vis
 DOC_HTML_DIR ?= artifacts/docs/html
+PERFORMANCE_HISTORY_FILE ?= performance-history/history/dev.jsonl
+PERFORMANCE_DOC_SOURCE := artifacts/docs/performance.dox
+PERFORMANCE_EARLIEST_COMMIT ?=
+PERFORMANCE_COMMIT_BLACKLIST ?=
 XHOST ?= xhost
 
 # Setup file
@@ -222,7 +226,7 @@ REGRESSION_ARGS ?=
 # Generally useful targets
 
 .PHONY : all dirs clean test regression performance regression-fast regression-metadata regression-gpu-build vis-test harness-test pybind pybind-test format-check format-fix \
-         tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check
+         tidy clang-tidy ruff style check-all full-test test-all docs docs-no-vis docs-check docs-file-list-check performance-docs
 .NOTPARALLEL: check-all full-test
 
 all : dirs $(EXECUTABLE)
@@ -257,7 +261,7 @@ docs: DOCS_COPY_VIS=1
 docs-no-vis: DOCS_COPY_VIS=0
 
 docs: vis-test
-docs docs-no-vis: $(DOCS_STYLE_PREREQS)
+docs docs-no-vis: performance-docs $(DOCS_STYLE_PREREQS)
 	@mkdir -p $(dir $(DOXY_WARN_LOG))
 	@$(DOXYGEN) $(DOXYFILE); status=$$?; \
 	if [ -s "$(DOXY_WARN_LOG)" ]; then \
@@ -269,6 +273,12 @@ docs docs-no-vis: $(DOCS_STYLE_PREREQS)
 		cp "$(VIS_ARTIFACT_DIR)"/*.png "$(DOC_HTML_DIR)/vis/"; \
 	fi; \
 	exit $$status
+
+performance-docs:
+	$(PROJECT_PYTHON) tools/generate_performance_docs.py \
+		--history "$(PERFORMANCE_HISTORY_FILE)" --output "$(PERFORMANCE_DOC_SOURCE)" \
+		$(if $(PERFORMANCE_EARLIEST_COMMIT),--earliest-commit "$(PERFORMANCE_EARLIEST_COMMIT)") \
+		$(foreach commit,$(PERFORMANCE_COMMIT_BLACKLIST),--blacklist "$(commit)")
 
 docs-file-list-check : docs
 	$(PROJECT_PYTHON) gen_docs/check_file_list.py artifacts/docs/html $(CPP_STYLE_FILES) $(PY_STYLE_FILES)

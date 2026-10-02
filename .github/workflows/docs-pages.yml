@@ -38,6 +38,14 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Check out performance history
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: performance-history
+          path: performance-history
+          fetch-depth: 1
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
@@ -72,6 +80,13 @@ jobs:
         run: uv sync --frozen --group dev
 
       - name: Build docs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PERFORMANCE_EARLIEST_COMMIT: ${{ vars.PERFORMANCE_EARLIEST_COMMIT }}
+          PERFORMANCE_COMMIT_BLACKLIST: ${{ vars.PERFORMANCE_COMMIT_BLACKLIST }}
+          PERFORMANCE_HISTORY_FILE: >-
+            performance-history/history/${{ github.event_name == 'release' && 'main' || github.ref_name }}.jsonl
         run: make docs PYTHON="uv run python"
 
       - name: Stage versioned Pages artifact
