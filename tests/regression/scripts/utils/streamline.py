@@ -194,6 +194,41 @@ class CoverageEntry:
     lines: int
 
 
+@dataclass(frozen=True)
+class RuntimeMetric:
+    """Active solver runtime for one executable invocation."""
+
+    seconds: float
+    ranks: int
+
+    @property
+    def rank_minutes(self) -> float:
+        return self.seconds * self.ranks / 60.0
+
+
+_RUNTIME_METRICS: list[RuntimeMetric] = []
+_ACTIVE_RUNTIME_PATTERN = re.compile(
+    r"active-s:\s*(?P<seconds>[0-9.eE+-]+).*?"
+    r"active-rank-minutes:\s*(?P<rank_minutes>[0-9.eE+-]+)"
+)
+
+
+def reset_runtime_metrics() -> None:
+    """Discard active runtime metrics collected for the current regression test."""
+    _RUNTIME_METRICS.clear()
+
+
+def runtime_metrics() -> tuple[RuntimeMetric, ...]:
+    """Return active runtime metrics collected for the current regression test."""
+    return tuple(_RUNTIME_METRICS)
+
+
+def _record_runtime_metric(output: str, ranks: int) -> None:
+    match = _ACTIVE_RUNTIME_PATTERN.search(output)
+    if match is not None:
+        _RUNTIME_METRICS.append(RuntimeMetric(float(match.group("seconds")), ranks))
+
+
 @dataclass
 class CoverageAccumulator:
     executable_lines: dict[str, set[int]]
@@ -370,6 +405,7 @@ def run_command(
     *args: str,
     logger: logging.Logger | None = None,
     output_level: int = logging.INFO,
+    runtime_ranks: int | None = None,
 ) -> str:
     active_logger = logger or get_logger()
     env = dict(os.environ)
@@ -408,6 +444,8 @@ def run_command(
         return_code = process.wait()
 
     output = "".join(captured_lines)
+    if return_code == 0 and runtime_ranks is not None:
+        _record_runtime_metric(output, runtime_ranks)
     if return_code != 0:
         active_logger.error("command failed with exit code %s: %s", return_code, command_text)
         raise subprocess.CalledProcessError(return_code, args, output=output)
@@ -431,7 +469,9 @@ def save_built_executable(name: str) -> Path:
 
 def run_binary(*args: str, executable: Path | None = None) -> str:
     command = ["env", "OMPI_MCA_btl=self", str(executable or EXECUTABLE), *args]
-    return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
+    return run_command(
+        *command, output_level=regression_logging.STREAMLINE_LEVEL, runtime_ranks=1
+    )
 
 
 def run_mpi_binary(ranks: int, *args: str, executable: Path | None = None) -> str:
@@ -439,7 +479,11 @@ def run_mpi_binary(ranks: int, *args: str, executable: Path | None = None) -> st
         "mpirun", "--oversubscribe", "-n", str(ranks),
         str(executable or EXECUTABLE), *args,
     ]
-    return run_command(*command, output_level=regression_logging.STREAMLINE_LEVEL)
+    return run_command(
+        *command,
+        output_level=regression_logging.STREAMLINE_LEVEL,
+        runtime_ranks=ranks,
+    )
 
 
 def output_prefix(name: str) -> Path:

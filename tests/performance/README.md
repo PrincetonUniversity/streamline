@@ -26,7 +26,8 @@ one-dimensional workload also runs in every compiler/OS entry of the CI
 regression matrix, so its history can be compared across compilers and
 architectures. Matrix records include the compiler version, runner
 architecture, and CPU information (`lscpu` on Linux or a platform CPU query
-on macOS).
+on macOS). Those jobs also archive a `regression_suite` record containing the
+active rank-minute total for the correctness regressions.
 
 On pushes to `main` and `dev`, CI appends the structured results to the durable
 `performance-history` branch, in `history/main.jsonl` or `history/dev.jsonl`.

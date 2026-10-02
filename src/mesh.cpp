@@ -196,11 +196,13 @@ Mesh::Mesh(SimulationConfig config, const ParallelContext* parallel)
 void Mesh::Run() {
   WriteOutput();
   ParallelContext::Barrier();
-  const double start_time = ParallelContext::WallTime();
+  double active_elapsed = 0.0;
   bool wrote_output_after_advance = false;
   while (((config_.max_steps < 0) || (step_ < config_.max_steps)) &&
          (time_ < config_.final_time)) {
+    const double advance_start = ParallelContext::WallTime();
     Advance();
+    active_elapsed += ParallelContext::WallTime() - advance_start;
     wrote_output_after_advance = false;
     if (parallel_->is_root()) {
       std::printf("n: %d, t: %.4g, dt: %.4g\n", step_, time_, dt_);
@@ -223,17 +225,21 @@ void Mesh::Run() {
     WriteOutput();
   }
   ParallelContext::Barrier();
-  const double elapsed = ParallelContext::WallTime() - start_time;
-  if (parallel_->is_root() && elapsed > 0.0) {
+  if (parallel_->is_root() && active_elapsed > 0.0) {
     const double active_cells = static_cast<double>(config_.nx1) *
                                 static_cast<double>(config_.nx2) *
                                 static_cast<double>(config_.nx3);
     const double zone_cycles = active_cells * static_cast<double>(step_);
-    const double zone_cycles_per_second = zone_cycles / elapsed;
+    const double zone_cycles_per_second = zone_cycles / active_elapsed;
     const double zone_cycles_per_second_per_rank =
         zone_cycles_per_second / static_cast<double>(parallel_->size());
-    std::cout << "elapsed-s: " << elapsed << ", zone-cycles/s: " << zone_cycles_per_second
-              << ", zone-cycles/s/rank: " << zone_cycles_per_second_per_rank << '\n';
+    const double rank_minutes =
+        active_elapsed * static_cast<double>(parallel_->size()) / 60.0;
+    std::cout << "elapsed-s: " << active_elapsed
+              << ", zone-cycles/s: " << zone_cycles_per_second
+              << ", zone-cycles/s/rank: " << zone_cycles_per_second_per_rank
+              << ", active-s: " << active_elapsed
+              << ", active-rank-minutes: " << rank_minutes << '\n';
   }
 }
 

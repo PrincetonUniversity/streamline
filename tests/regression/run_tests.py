@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import logging
 import sys
 import time
@@ -67,6 +68,30 @@ def select_tests(available: dict[str, str], selections: list[str]) -> list[tuple
     return deduped
 
 
+def write_performance_metrics(
+    path: Path,
+    *,
+    active_simulations: int,
+    active_solver_seconds: float,
+    active_rank_minutes: float,
+) -> None:
+    """Write the aggregate active regression runtime for CI archiving."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(
+            {
+                "benchmark": "regression_suite",
+                "active_simulations": active_simulations,
+                "active_solver_seconds": active_solver_seconds,
+                "active_rank_minutes": active_rank_minutes,
+            },
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+
 def run_test(
     test_id: str, module_name: str, logger: logging.Logger
 ) -> tuple[bool, bool]:
@@ -74,6 +99,7 @@ def run_test(
     expensive = bool(getattr(module, "EXPENSIVE", False))
     logger.info("running %s%s", test_id, " (expensive)" if expensive else "")
     streamline.set_logger(logger)
+    streamline.reset_runtime_metrics()
     if not hasattr(module, "prepare") or not hasattr(module, "run") or not hasattr(module, "analyze"):
         raise AttributeError(f"{module_name} must define prepare(), run(), and analyze()")
 
@@ -85,6 +111,15 @@ def run_test(
     finally:
         logger.info("runtime test=%s seconds=%.3f", test_id, time.perf_counter() - started)
     skipped = bool(getattr(module, "SKIPPED", False))
+    metrics = streamline.runtime_metrics()
+    if metrics:
+        logger.info(
+            "active runtime test=%s simulations=%d seconds=%.3f rank-minutes=%.3f",
+            test_id,
+            len(metrics),
+            sum(metric.seconds for metric in metrics),
+            sum(metric.rank_minutes for metric in metrics),
+        )
     if skipped:
         logger.warning("skipped %s", test_id)
     elif passed:
@@ -109,6 +144,11 @@ def main(argv: list[str]) -> int:
         type=str.lower,
         help="Set console logging threshold.",
     )
+    parser.add_argument(
+        "--performance-metrics-path",
+        type=Path,
+        help="Write aggregate active regression timing as a JSON artifact.",
+    )
     args = parser.parse_args(argv)
     logger = regression_logging.init_logger(regression_logging.parse_level_name(args.log_level))
 
@@ -129,6 +169,9 @@ def main(argv: list[str]) -> int:
 
     failures: list[str] = []
     skipped: list[str] = []
+    total_rank_minutes = 0.0
+    total_active_solver_seconds = 0.0
+    active_simulations = 0
     try:
         for test_id, module_name in selected:
             if test_id.startswith("vis/") and failures:
@@ -143,6 +186,10 @@ def main(argv: list[str]) -> int:
             test_logger = regression_logging.get_logger(test_id.replace("/", "."))
             try:
                 passed, was_skipped = run_test(test_id, module_name, test_logger)
+                metrics = streamline.runtime_metrics()
+                active_simulations += len(metrics)
+                total_active_solver_seconds += sum(metric.seconds for metric in metrics)
+                total_rank_minutes += sum(metric.rank_minutes for metric in metrics)
                 if was_skipped:
                     skipped.append(test_id)
                 elif not passed:
@@ -166,6 +213,20 @@ def main(argv: list[str]) -> int:
                 passed_count,
                 len(skipped),
             )
+        logger.info(
+            "regression performance: simulations=%d active-rank-minutes=%.3f "
+            "(compile, initialization, output, and analysis excluded)",
+            active_simulations,
+            total_rank_minutes,
+        )
+        if args.performance_metrics_path is not None:
+            write_performance_metrics(
+                args.performance_metrics_path,
+                active_simulations=active_simulations,
+                active_solver_seconds=total_active_solver_seconds,
+                active_rank_minutes=total_rank_minutes,
+            )
+            logger.info("regression performance artifact: %s", args.performance_metrics_path)
         if coverage_accumulator is not None:
             summary_path, entries = streamline.generate_coverage_report(coverage_accumulator)
             logger.info("coverage report: %s (%d files)", summary_path, len(entries))

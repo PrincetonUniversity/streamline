@@ -219,7 +219,11 @@ jobs:
           # One Linux job must execute MPI rather than converting a launcher
           # failure into a locally useful skip.
           STREAMLINE_REQUIRE_MPI: ${{ matrix.os == 'ubuntu-latest' && matrix.compiler_choice == 'g++' && '1' || '0' }}
-        run: make regression REGRESSION_ARGS=--coverage PYTHON="uv run python"
+        run: >-
+          make regression
+          REGRESSION_ARGS="--coverage --performance-metrics-path
+          artifacts/performance/regression_suite.json"
+          PYTHON="uv run python"
 
       - name: Upload regression coverage
         if: always()
@@ -247,6 +251,7 @@ jobs:
         run: |
           mkdir -p artifacts/regression-performance
           cp artifacts/performance/linear_wave_1d.json artifacts/regression-performance/
+          cp artifacts/performance/regression_suite.json artifacts/regression-performance/
 
       - name: Upload regression performance
         uses: actions/upload-artifact@v4

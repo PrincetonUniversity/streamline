@@ -141,7 +141,16 @@ valid invocation plus unknown, missing, malformed, and invalid-boundary options.
 
 ## Runtime and build-mode policy
 
-The runner logs `runtime test=<id> seconds=<value>` for every attempted test.
+The solver's `elapsed-s` value measures active evolution only: it accumulates
+the time spent in `Advance()` calls after initialization and before output
+writing. The runner logs `active runtime` for each test and a final
+`regression performance` line with the sum of `active-rank-minutes`, computed
+as active solver seconds times MPI ranks divided by 60. Compilation,
+initialization, output, and Python-side analysis are excluded from this
+summary. The runner also logs `runtime test=<id> seconds=<value>` for every
+attempted test; that whole-test timing remains available for diagnostics.
+CI passes `--performance-metrics-path` to write the same aggregate as a
+`regression_suite` archive record.
 Modules with `EXPENSIVE = True` are labeled in the start log; the visual suite is
 currently the explicitly expensive case and remains part of the default suite.
 

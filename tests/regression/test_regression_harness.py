@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import sys
 import tempfile
@@ -41,6 +42,29 @@ class RegressionHarnessTest(unittest.TestCase):
         )
         with self.assertRaisesRegex(KeyError, "unknown test or suite"):
             run_tests.select_tests(available, ["missing"])
+
+    def test_runtime_metric_reports_rank_minutes(self) -> None:
+        metric = streamline.RuntimeMetric(seconds=30.0, ranks=4)
+        self.assertAlmostEqual(metric.rank_minutes, 2.0)
+
+    def test_write_performance_metrics_creates_archive_record(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "nested" / "regression.json"
+            run_tests.write_performance_metrics(
+                path,
+                active_simulations=3,
+                active_solver_seconds=12.5,
+                active_rank_minutes=1.25,
+            )
+            self.assertEqual(
+                json.loads(path.read_text(encoding="utf-8")),
+                {
+                    "active_rank_minutes": 1.25,
+                    "active_simulations": 3,
+                    "active_solver_seconds": 12.5,
+                    "benchmark": "regression_suite",
+                },
+            )
 
     def test_run_test_executes_lifecycle_and_reports_module_skip(self) -> None:
         module_name = "regression_harness_fake_module"
