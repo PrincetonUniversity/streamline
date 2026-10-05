@@ -181,16 +181,32 @@ def format_metric(value: float | None, field: str) -> str:
     return f"{value:.3e}"
 
 
+def available_metric_columns(
+    records: list[dict[str, object]], configs: list[tuple[str, str]]
+) -> list[tuple[tuple[str, str], str, str, str]]:
+    """Return only configuration metrics that have archived numeric data."""
+    columns: list[tuple[tuple[str, str], str, str, str]] = []
+    for config in configs:
+        for benchmark, field, title in METRIC_FIELDS:
+            if any(
+                configuration(record) == config
+                and record.get("benchmark") == benchmark
+                and isinstance(record.get(field), (int, float))
+                for record in records
+            ):
+                columns.append((config, benchmark, field, title))
+    return columns
+
+
 def markdown_table(
     selected: list[tuple[str, str, list[dict[str, object]]]],
-    configs: list[tuple[str, str]],
+    columns: list[tuple[tuple[str, str], str, str, str]],
     resolved: dict[str, str],
 ) -> str:
     """Build the comparison table for the selected commits."""
     headers = ["CI start (UTC)", "Commit", "Selection"]
-    for platform, compiler in configs:
-        label = f"{platform} / {compiler}"
-        headers.extend(f"{label} — {title}" for _, _, title in METRIC_FIELDS)
+    for (platform, compiler), _, _, title in columns:
+        headers.append(f"{platform} / {compiler} — {title}")
     lines = [
         "| " + " | ".join(headers) + " |",
         "| " + " | ".join("---" for _ in headers) + " |",
@@ -201,9 +217,8 @@ def markdown_table(
             default=datetime.now().astimezone(),
         )
         cells = [start.astimezone().strftime("%Y-%m-%d %H:%M"), f"`{commit[:10]}`", label]
-        for config in configs:
-            for benchmark, field, _ in METRIC_FIELDS:
-                cells.append(format_metric(metric_value(records, config, benchmark, field), field))
+        for config, benchmark, field, _ in columns:
+            cells.append(format_metric(metric_value(records, config, benchmark, field), field))
         lines.append("| " + " | ".join(cells) + " |")
     return "\n".join(lines)
 
@@ -216,6 +231,7 @@ def generate_page(records: list[dict[str, object]]) -> str:
     resolved = ci_start_times(records)
     grouped = records_by_commit(records, resolved)
     configs = sorted({configuration(record) for record in records})
+    columns = available_metric_columns(records, configs)
     three_d = [record for record in records if record.get("benchmark") == "kh_3d"]
     fastest_config = max(
         three_d,
@@ -241,7 +257,7 @@ def generate_page(records: list[dict[str, object]]) -> str:
         ("Fastest 3D", fastest_commit, grouped[fastest_commit]),
         ("Slowest 3D", slowest_commit, grouped[slowest_commit]),
     ]
-    table = markdown_table(selected, configs, resolved)
+    table = markdown_table(selected, columns, resolved)
     fastest_value = metric_value(grouped[fastest_commit], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank")
     return f"""/** @page performance Performance results
  *
