@@ -52,5 +52,16 @@ class PerformanceDocsTests(unittest.TestCase):
         self.assertIn("`fast` | Fastest 3D", page)
         self.assertIn("`slow` | Slowest 3D", page)
 
+    def test_latest_commit_without_3d_over_older_3d(self):
+        shared = {"runner_os": "Linux", "compiler": "gcc"}
+        page = self.render([
+            {**shared, "benchmark": "kh_3d", "commit": "a",
+             "zone_cycles_per_s_per_rank": 2e6, "recorded_at": "2026-10-01T12:00:00Z"},
+            {**shared, "benchmark": "linear_wave_1d", "commit": "new",
+             "zone_cycles_per_s_per_rank": 1.2e6, "recorded_at": "2026-10-03T12:00:00Z"},
+        ])
+        self.assertIn("`new` | Latest passing | — ", page)
+        self.assertIn("`a` | Fastest 3D", page)
+
 
 ## @endcond
