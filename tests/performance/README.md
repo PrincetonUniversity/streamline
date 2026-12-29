@@ -31,7 +31,9 @@ active rank-minute total for the correctness regressions.
 
 On pushes to `main` and `dev`, CI appends the structured results to the durable
 `performance-history` branch, in `history/main.jsonl` or `history/dev.jsonl`.
-Pull-request runs still execute the benchmarks but do not archive results.
+Pull-request runs still execute the benchmarks but do not archive results. If the selected
+history contains regression or one-dimensional results but no three-dimensional
+benchmark yet, the published table shows the latest passing commit without 3D rankings.
 
 The published table can be scoped without changing code. Set the GitHub
 repository variables `PERFORMANCE_EARLIEST_COMMIT` to an inclusive full or
