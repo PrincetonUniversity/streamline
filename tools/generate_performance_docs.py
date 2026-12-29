@@ -216,33 +216,41 @@ def generate_page(records: list[dict[str, object]]) -> str:
     resolved = ci_start_times(records)
     grouped = records_by_commit(records, resolved)
     configs = sorted({configuration(record) for record in records})
-    three_d = [record for record in records if record.get("benchmark") == "kh_3d"]
-    fastest_config = max(
-        three_d,
-        key=lambda record: float(record.get("zone_cycles_per_s_per_rank", float("-inf"))),
-    )
-    fastest_key = configuration(fastest_config)
-    fastest_records = [
-        (commit, rows)
-        for commit, rows in grouped.items()
-        if metric_value(rows, fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") is not None
-    ]
     latest_commit = max(grouped, key=lambda commit: max(record_start(record, resolved) for record in grouped[commit]))
-    fastest_commit, _ = max(
-        fastest_records,
-        key=lambda item: metric_value(item[1], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") or float("-inf"),
-    )
-    slowest_commit, _ = min(
-        fastest_records,
-        key=lambda item: metric_value(item[1], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") or float("inf"),
-    )
-    selected = [
-        ("Latest passing", latest_commit, grouped[latest_commit]),
-        ("Fastest 3D", fastest_commit, grouped[fastest_commit]),
-        ("Slowest 3D", slowest_commit, grouped[slowest_commit]),
-    ]
+    selected = [("Latest passing", latest_commit, grouped[latest_commit])]
+    three_d = [record for record in records if record.get("benchmark") == "kh_3d"]
+    if three_d:
+        fastest_config = max(
+            three_d,
+            key=lambda record: float(record.get("zone_cycles_per_s_per_rank", float("-inf"))),
+        )
+        fastest_key = configuration(fastest_config)
+        fastest_records = [
+            (commit, rows)
+            for commit, rows in grouped.items()
+            if metric_value(rows, fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") is not None
+        ]
+        fastest_commit, _ = max(
+            fastest_records,
+            key=lambda item: metric_value(item[1], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") or float("-inf"),
+        )
+        slowest_commit, _ = min(
+            fastest_records,
+            key=lambda item: metric_value(item[1], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank") or float("inf"),
+        )
+        selected.extend([
+            ("Fastest 3D", fastest_commit, grouped[fastest_commit]),
+            ("Slowest 3D", slowest_commit, grouped[slowest_commit]),
+        ])
+        fastest_value = metric_value(grouped[fastest_commit], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank")
+        comparison = (
+            f"The fastest observed 3D configuration is **{fastest_key[0]} / {fastest_key[1]}** "
+            f"({fastest_value:.3e} zone-cycles/s/rank). The rows show the latest passing "
+            "commit and the fastest and slowest commits observed for that configuration."
+        )
+    else:
+        comparison = "No 3D benchmark is available in this history. The table shows the latest passing commit."
     table = markdown_table(selected, configs, resolved)
-    fastest_value = metric_value(grouped[fastest_commit], fastest_key, "kh_3d", "zone_cycles_per_s_per_rank")
     return f"""/** @page performance Performance results
  *
  * Archived GitHub Actions results for passing commits. The leftmost column is
@@ -250,9 +258,7 @@ def generate_page(records: list[dict[str, object]]) -> str:
  * second per MPI rank; the regression metric is active rank-minutes and
  * excludes compilation, initialization, output, and analysis.
  *
- * The fastest observed 3D configuration is **{fastest_key[0]} / {fastest_key[1]}**
- * ({fastest_value:.3e} zone-cycles/s/rank). The rows show the latest passing
- * commit and the fastest and slowest commits observed for that configuration.
+ * {comparison}
  *
  * {table.replace(chr(10), chr(10) + ' * ')}
  */
